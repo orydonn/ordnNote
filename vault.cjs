@@ -7,6 +7,7 @@ const stat = (file) => fs.lstatSync(file, { throwIfNoEntry: false });
 const key = (file) => file.normalize("NFC").toLowerCase();
 const fileKey = (group, file) => key(path.join(group, file));
 const object = (value) => value && typeof value === "object" && !Array.isArray(value);
+const extension = (kind) => (kind === "canvas" ? ".excalidraw" : ".md");
 
 function check(ok, message = "Некорректные данные хранилища заметок") {
   if (!ok) throw new Error(message);
@@ -54,6 +55,23 @@ function readBytes(file) {
 }
 const read = (file) => readBytes(file)?.toString("utf8") ?? null;
 
+function validDrawing(drawing) {
+  let scene;
+  try {
+    scene = JSON.parse(drawing);
+  } catch {
+    return false;
+  }
+  if (!object(scene)) return false;
+  return (
+    scene.type === "excalidraw" &&
+    scene.version === 2 &&
+    Array.isArray(scene.elements) &&
+    object(scene.files) &&
+    object(scene.appState)
+  );
+}
+
 function validate(data, mode) {
   check(object(data) && Array.isArray(data.notes));
   check(object(data.prefs) || (mode === "patch" && data.prefs === undefined));
@@ -61,18 +79,21 @@ function validate(data, mode) {
     paths = new Set();
   for (const row of data.notes) {
     check(object(row));
-    const { id, group, updated, star, text, file } = row;
+    const { id, group, updated, star, text, file, kind, drawing } = row;
     check(typeof id === "string" && /^[a-z0-9-]{1,60}$/.test(id) && !rows.has(id));
     rows.set(id, row);
     check(safeName(group), "Некорректное имя папки заметок");
     check(typeof star === "boolean" && Number.isSafeInteger(updated) && updated >= 0);
+    check(kind === undefined || kind === "kanban" || kind === "canvas", "Неизвестный тип документа");
+    if (mode !== "disk" || kind === "canvas") check(typeof text === "string" && text.isWellFormed());
+    if (kind === "canvas") check(/^#[ \t]+\S/.test(text), "Не указан заголовок холста");
+    if (kind === "canvas" && mode !== "disk") check(typeof drawing === "string" && drawing.isWellFormed());
+    else check(drawing === undefined);
     if (mode === "disk") {
-      check(safeName(file) && file.endsWith(".md"));
+      check(safeName(file) && file.endsWith(extension(kind)));
       const location = fileKey(group, file);
       check(!paths.has(location));
       paths.add(location);
-    } else {
-      check(typeof text === "string" && text.isWellFormed());
     }
   }
   return rows;
@@ -110,17 +131,24 @@ function createVault(rootDir) {
   function location(row) {
     return path.join(directory(row.group), row.file);
   }
+  function verifyFile(row, file = location(row)) {
+    check(read(file) === row.body, "Заметка изменена вне приложения: " + row.file);
+  }
   function load() {
     verifyRoot();
     const raw = readBytes(index);
     const data = raw === null ? { notes: [], prefs: {} } : JSON.parse(raw.toString("utf8"));
     validate(data, "disk");
     const entries = new Map();
-    const notes = data.notes.map(({ id, group, file, star, updated }) => {
-      const text = read(location({ group, file }));
-      check(text !== null, "Не найдена заметка " + file);
-      entries.set(id, { group, file, text, star, updated });
-      return { id, group, star, updated, text };
+    const notes = data.notes.map(({ id, group, file, star, updated, kind, text: caption }) => {
+      const body = read(location({ group, file }));
+      check(body !== null, "Не найдена заметка " + file);
+      const text = kind === "canvas" ? caption : body;
+      entries.set(id, { group, file, star, updated, kind, text, body });
+      const note = { id, group, star, updated, text };
+      if (kind) note.kind = kind;
+      if (kind === "canvas") note.drawing = body;
+      return note;
     });
     snapshot = { raw, entries, prefs: structuredClone(data.prefs) };
     return { notes, prefs: data.prefs };
@@ -152,34 +180,40 @@ function createVault(rootDir) {
     const notes = Array.from(order ?? previous.keys(), (id) => {
       const old = previous.get(id);
       const change = changes.get(id);
-      const { group, text, star, updated } = change ?? old;
+      const { group, text, star, updated, kind } = change ?? old;
+      if (old) check(kind === old.kind, "Нельзя менять тип документа: " + old.file);
       if (mode === "patch" && change && old) {
         check(updated >= old.updated, "Устаревшая версия заметки: " + old.file);
       }
+      const body = kind === "canvas" ? (change?.drawing ?? old.body) : text;
+      // Preserve even a damaged external drawing verbatim until the renderer replaces it.
+      if (kind === "canvas" && body !== old?.body) check(validDrawing(body), "Некорректный рисунок холста");
       if (!groups.has(group)) groups.set(group, directory(group, true));
       const dir = groups.get(group);
       let file = old?.file;
-      const write = !old || old.group !== group || old.text !== text;
-      if (old && (write || (mode === "patch" && change))) {
-        check(read(location(old)) === old.text, "Заметка изменена вне приложения: " + old.file);
-      }
-      if (write) {
+      const changed = !old || old.group !== group || old.text !== text || old.body !== body;
+      if (old && (changed || (mode === "patch" && change))) verifyFile(old);
+      if (changed) {
         const base = title(text);
-        if (!old || old.group !== group || (title(old.text) !== base && key(file) !== key(base + ".md"))) {
+        const ext = extension(kind);
+        if (!old || old.group !== group || (title(old.text) !== base && key(file) !== key(base + ext))) {
           // Reserve all original paths, including notes that come later in the new order.
           reserved ??= new Set(Array.from(previous.values(), (row) => fileKey(row.group, row.file)));
-          file = base + ".md";
+          file = base + ext;
           for (let n = 2; reserved.has(fileKey(group, file)) || stat(path.join(dir, file)); n++) {
-            file = base + " (" + n + ").md";
+            file = base + " (" + n + ")" + ext;
           }
           reserved.add(fileKey(group, file));
         }
         const moved = old && (old.group !== group || old.file !== file);
         if (moved) retired.push(old);
-        writes.push({ id, group, file, text, replace: old && !moved });
+        if (moved || old?.body !== body) writes.push({ id, group, file, body, replace: old && !moved });
       }
-      next.set(id, change ? { group, file, text, star, updated } : old);
-      return { id, group, file, star, updated };
+      next.set(id, change ? { group, file, star, updated, kind, text, body } : old);
+      const entry = { id, group, file, star, updated };
+      if (kind) entry.kind = kind;
+      if (kind === "canvas") entry.text = text;
+      return entry;
     });
     const raw = Buffer.from(JSON.stringify({ notes, prefs }));
     if (!writes.length && snapshot.raw?.equals(raw)) return;
@@ -192,17 +226,14 @@ function createVault(rootDir) {
     let rollbackError;
     try {
       fs.writeFileSync(stagedIndex, raw, options);
-      for (const row of writes) fs.writeFileSync(path.join(stage, row.id), row.text, options);
+      for (const row of writes) fs.writeFileSync(path.join(stage, row.id), row.body, options);
       verifyIndex();
       for (const row of writes) {
         const from = path.join(stage, row.id),
           to = location(row);
         if (row.replace) {
           fs.linkSync(to, from + ".old");
-          check(
-            read(from + ".old") === previous.get(row.id).text,
-            "Заметка изменена вне приложения: " + row.file,
-          );
+          verifyFile(previous.get(row.id), from + ".old");
           fs.renameSync(from, to);
         } else {
           fs.linkSync(from, to);
@@ -210,9 +241,7 @@ function createVault(rootDir) {
         published.push(row);
       }
       verifyRoot();
-      for (const old of retired) {
-        check(read(location(old)) === old.text, "Заметка изменена вне приложения: " + old.file);
-      }
+      for (const old of retired) verifyFile(old);
       verifyIndex();
       if (snapshot.raw === null) fs.linkSync(stagedIndex, index);
       else fs.renameSync(stagedIndex, index);
@@ -221,7 +250,7 @@ function createVault(rootDir) {
       for (const row of published) {
         try {
           const file = location(row);
-          check(read(file) === row.text, "Заметка изменена вне приложения: " + row.file);
+          verifyFile(row, file);
           if (row.replace) fs.renameSync(path.join(stage, row.id + ".old"), file);
           else fs.unlinkSync(file);
         } catch (failure) {
@@ -242,7 +271,7 @@ function createVault(rootDir) {
     // Only retire an old name after the new file and index have both committed.
     for (const old of retired) {
       const file = location(old);
-      if (read(file) === old.text) fs.unlinkSync(file);
+      if (read(file) === old.body) fs.unlinkSync(file);
     }
   }
   return { load, save: (data) => commit(data, "save"), patch: (data) => commit(data, "patch") };

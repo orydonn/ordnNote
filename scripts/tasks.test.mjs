@@ -1,9 +1,94 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { transformSync } from "esbuild";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { appendTask, doingSuffix, readTasks, removeTask, rewriteTask } from "../src/app/tasks/markdown.js";
+import { canUseTaskShortcuts } from "../src/app/tasks/shortcuts.js";
+
+// Render the task components in memory, without a browser or a workspace.
+const jsx = registerHooks({
+  load(url, context, next) {
+    if (!url.endsWith(".jsx")) return next(url, context);
+    const { code } = transformSync(readFileSync(new URL(url), "utf8"), { loader: "jsx" });
+    return { format: "module", source: code, shortCircuit: true };
+  },
+});
+const { Tasks } = await import("../src/app/tasks/Tasks.jsx");
+const { TaskPopup } = await import("../src/app/tasks/TaskPopup.jsx");
+jsx.deregister();
+const render = (component, props) => renderToStaticMarkup(createElement(component, props));
 
 const parse = (text, id = "test") => readTasks({ text, id, group: "Проект" });
 const fields = (text) => parse(text).map(({ text, status }) => [text, status]);
+
+const board = { id: "board", kind: "kanban", group: "Проект", text: "# Релиз\n\n" };
+const local = { local: true, activeId: board.id, notes: [board] };
+
+test("an empty kanban opens with three columns ready for new tasks", () => {
+  const html = render(Tasks, local);
+  assert.match(html, /aria-label="Новая задача"/);
+  assert.match(html, /aria-label="Поиск задач"/);
+  assert.match(html, /title="Фильтр по статусу"/);
+  assert.deepEqual(
+    [...html.matchAll(/class="task-column" data-status="(\w+)"/g)].map((m) => m[1]),
+    ["todo", "doing", "done"],
+  );
+  assert.equal(html.match(/class="task-placeholder"/g).length, 3);
+  assert.doesNotMatch(html, /Пока нет задач|Релиз/);
+  assert.match(render(Tasks, { notes: [board] }), /Пока нет задач/);
+});
+
+test("local cards and sorted rows omit the source, global tasks include every document", () => {
+  const note = { ...board, text: board.text + "- [x] Сдать\n- [ ] Проверить" };
+  const other = { id: "other", text: "# Звонки\n\n- [ ] Позвонить" };
+  const value = { view: "table", sort: { field: "status" } };
+  const cards = render(Tasks, { ...local, notes: [note] });
+  assert.match(cards, /draggable="true"/);
+  assert.doesNotMatch(cards, /task-source|Релиз/);
+  const table = render(Tasks, { ...local, notes: [note], value });
+  assert.equal(table.match(/role="columnheader"/g).length, 2);
+  assert.equal(table.match(/role="cell"/g).length, 4);
+  assert.match(table, /Проверить.*Сдать/);
+  assert.doesNotMatch(table, /task-source|Релиз/);
+  const global = render(Tasks, { notes: [note, other], value });
+  assert.equal(global.match(/role="columnheader"/g).length, 3);
+  assert.equal(global.match(/class="task-source"/g).length, 3);
+  assert.match(global, /Релиз/);
+  assert.match(global, /Звонки/);
+});
+
+test("only global task forms offer a note selector, even with one document", () => {
+  for (const kind of ["editor", "filter"]) {
+    const popup = { kind, noteId: board.id, status: "doing" };
+    const props = { ...local, popup, filter: { noteId: "", status: "" } };
+    const html = render(TaskPopup, props);
+    assert.doesNotMatch(html, /Заметка|Релиз/);
+    assert.match(html, /aria-label="Статус"/);
+    assert.match(html, /К выполнению.*В работе.*Готово/);
+    assert.match(render(TaskPopup, { ...props, local: false }), /aria-label="Заметка"/);
+  }
+});
+
+test("workspace dialogs and hidden documents block task shortcuts", () => {
+  const target = {
+    closest: () => null,
+    ownerDocument: { querySelector: () => null },
+  };
+  const event = { metaKey: true };
+  assert.ok(canUseTaskShortcuts(event, target));
+  assert.ok(canUseTaskShortcuts({ ctrlKey: true }, target));
+  for (const flag of ["shiftKey", "altKey", "defaultPrevented", "isComposing"]) {
+    assert.equal(canUseTaskShortcuts({ ...event, [flag]: true }, target), false);
+  }
+  target.ownerDocument.querySelector = (selector) => selector === ".workbench .overlay";
+  assert.equal(canUseTaskShortcuts(event, target), false);
+  target.ownerDocument.querySelector = () => null;
+  target.closest = (selector) => selector === "[hidden]";
+  assert.equal(canUseTaskShortcuts(event, target), false);
+});
 
 test("tasks use Markdown list semantics and ignore code, inline examples and HTML blocks", () => {
   const text = [

@@ -22,7 +22,7 @@ const root = join(import.meta.dirname, "..");
 const { name, productName, version, main } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const bundleID = "local.ordnnote.app";
 const electron = join(root, "node_modules/electron/dist");
-const files = [main, "preload.cjs", "vault.cjs", ".out/app/index.html"];
+const files = [main, "preload.cjs", "vault.cjs", ".out/app/index.html", ".out/app/drawing.js"];
 const run = (tool, args, input) =>
   execFileSync("/usr/bin/" + tool, args, { input, encoding: "utf8", stdio: "pipe" });
 const getInfo = (app) =>

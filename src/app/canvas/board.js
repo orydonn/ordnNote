@@ -1,4 +1,4 @@
-import { title, withoutTaskStatus } from "../model.js";
+import { withoutTaskStatus } from "../model.js";
 
 export const colors = { amber: "Медовый", blue: "Голубой", mint: "Мятный", lilac: "Сиреневый" };
 export const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -86,57 +86,6 @@ export function readCanvas(value, notes) {
 }
 
 export const activeBoard = (doc) => doc.boards.find((b) => b.id === doc.active);
-export const replaceBoard = (doc, updated) => ({
-  ...doc,
-  boards: doc.boards.map((b) => (b.id === updated.id ? updated : b)),
-});
-
-export function changeCard(board, card) {
-  return { ...board, cards: board.cards.map((c) => (c.id === card.id ? card : c)) };
-}
-
-export function removeItem(board, id) {
-  return {
-    ...board,
-    cards: board.cards.filter((c) => c.id !== id),
-    edges: board.edges.filter((e) => e.id !== id && e.from !== id && e.to !== id),
-  };
-}
-
-export function connect(board, from, to) {
-  if (from === to || ![from, to].every((id) => board.cards.some((c) => c.id === id))) return board;
-  const previous = board.edges.find((e) => [from, to].includes(e.from) && [from, to].includes(e.to));
-  if (previous?.from === from) return board;
-  const edges = previous
-    ? board.edges.map((e) => (e === previous ? { ...e, from, to } : e))
-    : [...board.edges, { id: uid(), from, to }];
-  return { ...board, edges };
-}
-
-export function findNotes(notes, query, activeId) {
-  const term = query.trim().toLowerCase();
-  const matches = [];
-  for (const note of notes) {
-    const label = title(note).toLowerCase();
-    const priority = !term
-      ? note.id === activeId
-        ? 0
-        : 1
-      : label === term
-        ? 0
-        : label.startsWith(term)
-          ? 1
-          : label.includes(term)
-            ? 2
-            : note.group.toLowerCase().includes(term) || note.text.toLowerCase().includes(term)
-              ? 3
-              : -1;
-    if (priority >= 0) matches.push({ note, priority });
-  }
-  return matches
-    .sort((a, b) => a.priority - b.priority || b.note.updated - a.note.updated)
-    .map((m) => m.note);
-}
 
 export function excerpt(note) {
   const lines = withoutTaskStatus(note.text.trimStart().slice(0, 2048)).split(/\r?\n/).slice(1);
@@ -154,82 +103,7 @@ export function excerpt(note) {
   return { text, tags };
 }
 
-// Store the world point at the centre, so changing the sidebar width never shifts the subject.
-export function fit(cards, size) {
-  if (!cards.length) return { x: 0, y: 0, z: 1 };
-  let l = Infinity,
-    t = Infinity,
-    r = -Infinity,
-    b = -Infinity;
-  for (const c of cards) {
-    l = Math.min(l, c.x);
-    t = Math.min(t, c.y);
-    r = Math.max(r, c.x + c.w);
-    b = Math.max(b, c.y + c.h);
-  }
-  const z = clamp(Math.min((size.w - 60) / (r - l), (size.h - 94) / (b - t)), minZoom, 1);
-  return { x: (l + r) / 2, y: (t + b) / 2 + 16 / z, z };
-}
-
-export const world = (screen, view, size) => ({
-  x: view.x + (screen.x - size.w / 2) / view.z,
-  y: view.y + (screen.y - size.h / 2) / view.z,
-});
-
-export const screen = (point, view, size) => ({
-  x: (point.x - view.x) * view.z + size.w / 2,
-  y: (point.y - view.y) * view.z + size.h / 2,
-});
-
-export function zoomAt(view, level, point = view) {
-  const z = clamp(level, minZoom, maxZoom);
-  const shift = 1 - view.z / z;
-  return { x: view.x + (point.x - view.x) * shift, y: view.y + (point.y - view.y) * shift, z };
-}
-
 export const center = (c) => ({ x: c.x + c.w / 2, y: c.y + c.h / 2 });
-
-// Prefer the nearest open space. A drop or double click supplies an explicit position instead.
-export function place(card, cards, point) {
-  const x = point.x - card.w / 2,
-    y = point.y - card.h / 2;
-  const spots = [{ x, y }];
-  for (const c of cards) {
-    const cx = c.x + (c.w - card.w) / 2,
-      cy = c.y + (c.h - card.h) / 2;
-    spots.push(
-      { x: cx, y: c.y + c.h + 30 },
-      { x: cx, y: c.y - card.h - 30 },
-      { x: c.x + c.w + 30, y: cy },
-      { x: c.x - card.w - 30, y: cy },
-    );
-  }
-  const distance = (p) => Math.hypot(p.x - x, p.y - y);
-  spots.sort((a, b) => distance(a) - distance(b));
-  const position = spots.find((p) =>
-    cards.every(
-      (c) =>
-        p.x + card.w + 16 <= c.x ||
-        c.x + c.w + 16 <= p.x ||
-        p.y + card.h + 16 <= c.y ||
-        c.y + c.h + 16 <= p.y,
-    ),
-  );
-  return { ...card, ...position };
-}
-
-// Keep the entire card and its floating tools in reach, even when adding at the edge of the viewport.
-export function reveal(card, view, size) {
-  const z = Math.max(minZoom, Math.min(view.z, (size.w - 48) / card.w, (size.h - 124) / card.h));
-  const p = center(card);
-  const horizontal = Math.max(0, ((size.w - 48) / z - card.w) / 2);
-  const vertical = Math.max(0, ((size.h - 124) / z - card.h) / 2);
-  return {
-    x: clamp(view.x, p.x - horizontal, p.x + horizontal),
-    y: clamp(view.y, p.y - vertical, p.y + vertical),
-    z,
-  };
-}
 
 // Cubic Bézier with tangents normal to the two card borders.
 export function connector(a, b) {

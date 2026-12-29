@@ -7,7 +7,9 @@ import {
   Check,
   Copy,
   FilePenLine,
-  FileText,
+  Columns3,
+  ChartSpline,
+  Search,
   Folder,
   FolderInput,
   FolderPlus,
@@ -16,10 +18,11 @@ import {
   X,
 } from "lucide-react";
 import { nameKey, title, validGroup } from "./model";
-import { Brand, Button, useDesk } from "./ui";
+import { documentKinds } from "./documents";
+import { Brand, Button, useDesk, DocumentIcon } from "./ui";
 
 export function Welcome() {
-  const { create, open, prefs, examples } = useDesk();
+  const { create, open, prefs, examples, createDocument } = useDesk();
   const archived = prefs.archived.length > 0;
   return (
     <section className="welcome">
@@ -29,12 +32,20 @@ export function Welcome() {
         <p>
           {archived
             ? "Любую из них можно вернуть в свою папку."
-            : "Заметки сохраняются на этом Mac в формате Markdown."}
+            : "Все заметки, холсты и доски хранятся на этом Mac."}
         </p>
         <button className="row" aria-label="Создать заметку" onClick={() => create()}>
           <SquarePen size={18} /> Создать заметку <span className="space" />
           <kbd>⌘N</kbd>
         </button>
+        <div className="row welcome-kinds">
+          {["canvas", "kanban"].map((kind) => (
+            <button key={kind} className="row" data-create={kind} onClick={() => createDocument(kind)}>
+              <DocumentIcon kind={kind} size={17} />
+              {documentKinds[kind]}
+            </button>
+          ))}
+        </div>
         {archived ? (
           <button className="row" onClick={() => open({ type: "archive" })}>
             <ArchiveRestore size={18} /> Открыть архив <span className="space" />
@@ -81,34 +92,76 @@ export function NoteActions({ item, context = false }) {
   );
 }
 
+function CreateOptions({ group }) {
+  const { createDocument } = useDesk();
+  return Object.entries(documentKinds).map(([kind, label]) => (
+    <button key={kind} className="row option" data-create={kind} onClick={() => createDocument(kind, group)}>
+      <DocumentIcon kind={kind} size={16} />
+      {label}
+      <span className="space" />
+      {kind === "markdown" ? <kbd>⌘N</kbd> : kind === "canvas" ? <kbd>⌘3</kbd> : null}
+    </button>
+  ));
+}
 export function ContextPanel() {
-  const { dialog, open, create, lookup } = useDesk();
+  const { dialog, open, lookup, showTool } = useDesk();
   const panel = useRef();
   const { x, y, id, group } = dialog;
+  const library = dialog.type === "library",
+    create = dialog.type === "new";
   useLayoutEffect(() => {
     const el = panel.current;
     const rect = el.offsetParent.getBoundingClientRect();
     const scale = rect.width / el.offsetParent.offsetWidth;
-    const left = Math.min((x - rect.left) / scale, el.offsetParent.offsetWidth - el.offsetWidth - 8);
-    const top = Math.min((y - rect.top) / scale, el.offsetParent.offsetHeight - el.offsetHeight - 8);
+    const left = Math.min(
+      x === undefined ? (el.offsetParent.offsetWidth - el.offsetWidth) / 2 : (x - rect.left) / scale,
+      el.offsetParent.offsetWidth - el.offsetWidth - 8,
+    );
+    const top = Math.min(
+      y === undefined ? 80 : (y - rect.top) / scale,
+      el.offsetParent.offsetHeight - el.offsetHeight - 8,
+    );
     el.style.left = Math.max(8, left) + "px";
     el.style.top = Math.max(8, top) + "px";
+    if (x === undefined) el.querySelector("button")?.focus();
   }, [x, y]);
   return (
     <section
       className="popover options context"
       ref={panel}
       role="dialog"
-      aria-label={id ? title(lookup(id)) : group}
+      aria-label={library ? "Меню ordnNote" : create ? "Создать" : id ? title(lookup(id)) : group}
     >
-      {id ? (
+      {library ? (
+        <>
+          <button className="row option" onClick={() => open({ type: "find" })}>
+            <Search size={16} />
+            Поиск
+            <span className="space" />
+            <kbd>⌘K</kbd>
+          </button>
+          <hr />
+          <button className="row option" data-tool="tasks" onClick={() => showTool("tasks")}>
+            <Columns3 size={16} />
+            Все задачи
+            <span className="space" />
+            <kbd>⌘4</kbd>
+          </button>
+          <button className="row option" data-tool="plots" onClick={() => showTool("plots")}>
+            <ChartSpline size={16} />
+            Графики
+            <span className="space" />
+            <kbd>⌘5</kbd>
+          </button>
+        </>
+      ) : create ? (
+        <CreateOptions group={group} />
+      ) : id ? (
         <NoteActions item={lookup(id)} context />
       ) : (
         <>
-          <button className="row option" onClick={() => create("", group)}>
-            <SquarePen size={16} />
-            Новая заметка
-          </button>
+          <CreateOptions group={group} />
+          <hr />
           <button className="row option" onClick={() => open({ type: "renameGroup", group })}>
             <FilePenLine size={16} />
             Переименовать папку…
@@ -141,7 +194,7 @@ export function LibraryList() {
                 aria-label={"Восстановить «" + title(n) + "»"}
                 onClick={() => go(n.id, { restore: true })}
               >
-                <FileText size={16} />
+                <DocumentIcon kind={n.kind} size={16} />
                 <span className="clip">{title(n)}</span>
                 <span className="space" />
                 <small className="clip">{n.group}</small>
@@ -185,11 +238,12 @@ const descriptions = {
   moveNew: ["Переместить в новую папку", "Переместить"],
 };
 export function NameDialog() {
-  const { prefs, dialog, create, hide, move, rename, renameGroup, lookup } = useDesk();
+  const { prefs, dialog, create, createDocument, hide, move, rename, renameGroup, lookup } = useDesk();
   const { type, id, group } = dialog;
   const [heading, action] = descriptions[type];
   const initial = type === "rename" ? title(lookup(id)) : group || dialog.target || "";
   const [name, edit] = useState(initial);
+  const [kind, selectKind] = useState("markdown");
   const trimmed = name.trim();
   const folder = ["folder", "renameGroup", "moveNew"].includes(type);
   const conflict = folder && prefs.groups.some((f) => f !== group && nameKey(f) === nameKey(trimmed));
@@ -203,7 +257,7 @@ export function NameDialog() {
       onSubmit={(e) => {
         e.preventDefault();
         if (disabled) return;
-        if (type === "folder") create("", trimmed);
+        if (type === "folder") createDocument(kind, trimmed);
         else if (type === "moveNew") move(id, trimmed);
         else if (type === "rename") rename(id, trimmed);
         else if (type === "renameGroup") renameGroup(group, trimmed);
@@ -219,6 +273,22 @@ export function NameDialog() {
         value={name}
         onChange={(e) => edit(e.target.value)}
       />
+      {type === "folder" && (
+        <div className="row folder-kinds">
+          {Object.entries(documentKinds).map(([id, label]) => (
+            <button
+              type="button"
+              className="row"
+              aria-pressed={kind === id}
+              key={id}
+              onClick={() => selectKind(id)}
+            >
+              <DocumentIcon kind={id} />
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {conflict && <small>Папка с таким названием уже есть</small>}
       {invalid && <small>Выбери другое название папки</small>}
       <div className="row">

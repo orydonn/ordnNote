@@ -1,6 +1,7 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Circle, CircleCheck, CircleDot, FileText, X } from "lucide-react";
 import { sourceName, statuses } from "./markdown.js";
+import { canUseTaskShortcuts } from "./shortcuts.js";
 
 const icons = { todo: Circle, doing: CircleDot, done: CircleCheck };
 export function StatusIcon({ status, size = 15 }) {
@@ -40,7 +41,7 @@ function NoteSelect({ notes, value, change, all = false, disabled = false }) {
   );
 }
 
-function Editor({ popup, notes, save, close }) {
+function Editor({ popup, local, notes, save, close }) {
   const { task } = popup;
   const [text, setText] = useState(task?.text ?? "");
   const [status, setStatus] = useState(popup.status);
@@ -64,7 +65,7 @@ function Editor({ popup, notes, save, close }) {
       aria-label={heading}
       onSubmit={submit}
       onKeyDown={(e) => {
-        if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.nativeEvent.isComposing) submit(e);
+        if (e.key === "Enter" && canUseTaskShortcuts(e.nativeEvent, e.currentTarget)) submit(e);
       }}
     >
       <div className="task-heading">
@@ -98,8 +99,12 @@ function Editor({ popup, notes, save, close }) {
           </button>
         ))}
       </div>
-      <NoteSelect notes={notes} value={noteId} change={setNoteId} disabled={task && !task.movable} />
-      {task && !task.movable && <small>Задачу с вложенным содержимым можно перенести в редакторе.</small>}
+      {!local && (
+        <NoteSelect notes={notes} value={noteId} change={setNoteId} disabled={task && !task.movable} />
+      )}
+      {!local && task && !task.movable && (
+        <small>Задачу с вложенным содержимым можно перенести в редакторе.</small>
+      )}
       {error && <div role="alert">{error}</div>}
       <div className="task-actions">
         <button type="button" onClick={close}>
@@ -113,7 +118,7 @@ function Editor({ popup, notes, save, close }) {
   );
 }
 
-function Filter({ notes, filter, setFilter, close }) {
+function Filter({ local, notes, filter, setFilter, close }) {
   return (
     <div className="task-filter" role="dialog" aria-label="Фильтр задач" aria-modal="true">
       <div className="task-heading">
@@ -122,12 +127,14 @@ function Filter({ notes, filter, setFilter, close }) {
           <X size={16} />
         </button>
       </div>
-      <NoteSelect
-        notes={notes}
-        value={filter.noteId}
-        change={(noteId) => setFilter({ ...filter, noteId })}
-        all
-      />
+      {!local && (
+        <NoteSelect
+          notes={notes}
+          value={filter.noteId}
+          change={(noteId) => setFilter({ ...filter, noteId })}
+          all
+        />
+      )}
       <label className="task-field">
         Статус
         <span className="task-select">

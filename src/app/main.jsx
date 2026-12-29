@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   PanelLeft,
   Search,
-  SquarePen,
+  Waypoints,
+  Pencil,
   Plus,
   ChevronRight,
   ChevronDown,
@@ -11,7 +12,6 @@ import {
   Pin,
   FolderOpen,
   Folder,
-  FileText,
   Settings2,
   Star,
   Ellipsis,
@@ -38,21 +38,26 @@ import {
   Archive,
   Sigma,
 } from "lucide-react";
-import { ToolLinks, ToolHeader, ToolBody, MathMenu } from "./Tools";
+import { TypedDocument, ToolHeader, ToolBody, MathMenu } from "./Tools";
 import { Editor } from "./Editor";
 import { useWorkspace } from "./workspace";
 import { initialWorkspace, title, withoutTaskStatus } from "./model";
 import * as commands from "./commands";
-import { Desk, useDesk, Button, Brand } from "./ui";
+import { Desk, useDesk, Button, Brand, DocumentIcon, showMenu } from "./ui";
 import { ContextPanel, LibraryList, NameDialog, NoteActions, Welcome } from "./Library";
+import { dragType, migrateBoards, documentFields } from "./documents";
+import { loadDrawing } from "./canvas/Canvas";
+import { patchSince } from "./changes";
+import { readCanvas } from "./canvas/board";
+
 const preview = document.getElementById("root").classList.contains("preview");
-const dragType = "application/x-ordnnote-id";
+
 function context(e, open, fields) {
   e.preventDefault();
   open({ type: "context", x: e.clientX, y: e.clientY, ...fields });
 }
 function WindowTools() {
-  const { open, toggleSide, create, prefs } = useDesk();
+  const { open, toggleSide, prefs } = useDesk();
   return (
     <div className="window-tools row">
       <div aria-hidden="true" className="lights">
@@ -63,7 +68,14 @@ function WindowTools() {
       <span className="space" />
       <Button icon={Search} name="Поиск по заметкам (⌘K)" run={() => open({ type: "find" })} />
       <Button icon={PanelLeft} name={prefs.sidebar ? "Скрыть панель" : "Показать панель"} run={toggleSide} />
-      <Button icon={SquarePen} name="Новая заметка (⌘N)" run={() => create()} />
+      <Button
+        icon={Plus}
+        size={19}
+        name="Создать"
+        title="Создать  ⌥⌘N"
+        aria-haspopup="dialog"
+        run={(e) => showMenu(e, open)}
+      />
     </div>
   );
 }
@@ -93,7 +105,7 @@ function NoteRow({ item, pinned, virtual }) {
       onClick={() => go(item.id)}
       title={title(item)}
     >
-      {pinned ? <FileText size={15} /> : <i />}
+      <DocumentIcon kind={item.kind} />
       <span className="clip">{title(item)}</span>
       <time>{time}</time>
     </button>
@@ -111,7 +123,7 @@ function NoteRows({ items, top, range, pinned = false }) {
   );
 }
 function Group({ group, items, top, range }) {
-  const { prefs, prefsChange, create, open, move } = useDesk();
+  const { prefs, prefsChange, open, move } = useDesk();
   const [hover, setHover] = useState(false);
   const collapsed = prefs.folded.includes(group);
   const Icon = collapsed ? Folder : FolderOpen;
@@ -155,8 +167,8 @@ function Group({ group, items, top, range }) {
           icon={Plus}
           size={15}
           cls="plus"
-          name={"Создать заметку в папке «" + group + "»"}
-          run={() => create("", group)}
+          name={"Создать в папке «" + group + "»"}
+          run={(e) => showMenu(e, open, "new", group)}
         />
       </div>
       {!collapsed && (
@@ -168,7 +180,7 @@ function Group({ group, items, top, range }) {
   );
 }
 function Sidebar() {
-  const { notes, open, prefs } = useDesk();
+  const { notes, open, prefs, tool, showTool } = useDesk();
   const nav = useRef();
   const [offset, setOffset] = useState(0);
   const [height, setHeight] = useState(820);
@@ -219,12 +231,27 @@ function Sidebar() {
   return (
     <aside className="sidebar">
       <WindowTools />
-      <button className="row brand" onClick={() => open({ type: "find" })} title="Перейти к заметке">
-        <Brand />
-        ordnNote
-        <ChevronsUpDown size={14} />
-      </button>
-      <ToolLinks />
+      <div className="row identity">
+        <button
+          className="row brand"
+          aria-label="Меню ordnNote"
+          onClick={(e) => showMenu(e, open, "library")}
+          title="Меню ordnNote"
+        >
+          <Brand />
+          ordnNote
+          <ChevronsUpDown size={14} />
+        </button>
+        <span className="space" />
+        <Button
+          name="Граф"
+          title="Граф  ⌘2"
+          icon={Waypoints}
+          data-tool="graph"
+          aria-pressed={tool === "graph"}
+          run={() => showTool(tool === "graph" ? null : "graph")}
+        />
+      </div>
       <nav
         aria-label="Заметки"
         className="scroll"
@@ -277,7 +304,8 @@ function Sidebar() {
 function Tab({ id }) {
   const { prefs, go, lookup, closeTab, open } = useDesk();
   const selected = id === prefs.activeId,
-    caption = title(lookup(id)) + ".md";
+    item = lookup(id),
+    caption = title(item) + (item.kind ? "" : ".md");
   const anchor = useRef();
   useLayoutEffect(() => {
     if (selected) anchor.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -289,7 +317,7 @@ function Tab({ id }) {
       className={"tab row" + (selected ? " selected" : "")}
     >
       <button role="tab" className="row" aria-selected={selected} title={caption} onClick={() => go(id)}>
-        <FileText size={15} />
+        <DocumentIcon kind={item.kind} />
         <span className="clip">{caption}</span>
       </button>
       {prefs.tabs.length > 1 && (
@@ -299,7 +327,7 @@ function Tab({ id }) {
   );
 }
 function Toolbar() {
-  const { prefs, note, star, open, create, history, travel, tool } = useDesk();
+  const { prefs, note, star, open, history, travel, tool, saving, error, save } = useDesk();
   if (tool)
     return (
       <ToolHeader>
@@ -331,7 +359,7 @@ function Toolbar() {
             <Tab key={id} id={id} />
           ))}
         </div>
-        <Button icon={Plus} name="Новая вкладка" run={() => create()} />
+        <Button icon={Plus} name="Новая вкладка" run={(e) => showMenu(e, open)} />
         <span className="space" />
         <Button
           name={note.star ? "Открепить" : "Закрепить"}
@@ -341,9 +369,11 @@ function Toolbar() {
         >
           <Star size={17} fill={note.star ? "currentColor" : "none"} />
         </Button>
-        <Button name="Вид текста" cls="aa" run={() => open({ type: "prefs" })}>
-          Aa
-        </Button>
+        {!note.kind && (
+          <Button name="Вид текста" cls="aa" run={() => open({ type: "prefs" })}>
+            Aa
+          </Button>
+        )}
         <Button icon={Ellipsis} name="Действия с заметкой" run={() => open({ type: "menu" })} />
       </header>
       <div className="row crumb">
@@ -359,15 +389,38 @@ function Toolbar() {
           <span className="clip">{note.group}</span>
         </button>
         <ChevronRight size={13} />
-        <span className="clip">{title(note)}</span>
+        {note.kind ? (
+          <button
+            className="row rename-doc"
+            title="Переименовать"
+            onClick={() => open({ type: "rename", id: note.id })}
+          >
+            <span className="clip">{title(note)}</span>
+            <Pencil size={12} />
+          </button>
+        ) : (
+          <span className="clip">{title(note)}</span>
+        )}
         <span className="space" />
-        <Button
-          icon={Sigma}
-          name="Формулы и графики"
-          size={16}
-          cls="math-trigger"
-          run={() => open({ type: "math" })}
-        />
+        {note.kind ? (
+          error ? (
+            <Button icon={AlertCircle} name="Повторить сохранение" run={save} />
+          ) : window.ordn ? (
+            <span className="row saved" title={saving ? "Сохранение…" : "Сохранено"}>
+              {saving ? "Сохранение…" : <CheckCheck size={15} />}
+            </span>
+          ) : (
+            <span className="demo-label">Демо</span>
+          )
+        ) : (
+          <Button
+            icon={Sigma}
+            name="Формулы и графики"
+            size={16}
+            cls="math-trigger"
+            run={() => open({ type: "math" })}
+          />
+        )}
       </div>
     </>
   );
@@ -491,7 +544,7 @@ function Finder() {
               onMouseMove={() => set(start + i)}
               onClick={() => go(p.id)}
             >
-              <FileText size={16} />
+              <DocumentIcon kind={p.kind} size={16} />
               <span className="clip">{title(p)}</span>
               <span className="space" />
               <small className="clip">{p.group}</small>
@@ -567,32 +620,35 @@ function Panel() {
         <>
           <NoteActions item={note} />
           <hr />
-          {formats.map(([Icon, name, key, run]) => (
-            <button key={name} className="row option" onClick={() => command(run)}>
-              <Icon size={16} />
-              {name}
-              <span className="space" />
-              <kbd>{key}</kbd>
-            </button>
-          ))}
-          <hr />
+          {!note.kind &&
+            formats.map(([Icon, name, key, run]) => (
+              <button key={name} className="row option" onClick={() => command(run)}>
+                <Icon size={16} />
+                {name}
+                <span className="space" />
+                <kbd>{key}</kbd>
+              </button>
+            ))}
+          {!note.kind && <hr />}
         </>
       )}
-      <button type="button" className="row option" onClick={toggleSource}>
-        {prefs.source ? (
-          <>
-            <BookOpen size={16} />
-            Живой просмотр
-          </>
-        ) : (
-          <>
-            <Braces size={16} />
-            Показать исходник
-          </>
-        )}
-        <span className="space" />
-        <kbd>⌘E</kbd>
-      </button>
+      {!note?.kind && (
+        <button type="button" className="row option" onClick={toggleSource}>
+          {prefs.source ? (
+            <>
+              <BookOpen size={16} />
+              Живой просмотр
+            </>
+          ) : (
+            <>
+              <Braces size={16} />
+              Показать исходник
+            </>
+          )}
+          <span className="space" />
+          <kbd>⌘E</kbd>
+        </button>
+      )}
       {!!prefs.archived.length && (
         <button className="row option" onClick={() => open({ type: "archive" })}>
           <Archive size={16} />
@@ -639,13 +695,15 @@ function Overlay() {
         : (index + (backwards ? -1 : 1) + items.length) % items.length;
     items[next].focus();
   }
-  const menu = ["prefs", "menu", "context", "math"].includes(dialog.type);
+  const menu = ["prefs", "menu", "context", "math", "new", "library"].includes(dialog.type);
   const Content =
     {
       math: MathMenu,
       prefs: Panel,
       menu: Panel,
       context: ContextPanel,
+      new: ContextPanel,
+      library: ContextPanel,
       find: Finder,
       archive: LibraryList,
       move: LibraryList,
@@ -665,7 +723,8 @@ function Overlay() {
   );
 }
 function App({ initial }) {
-  const api = useWorkspace(initial, preview ? "graph" : null);
+  const api = useWorkspace(initial);
+  const cache = useRef(new Map());
   const { prefs, note, editor, change, visit, focusNew, dialog, error } = api;
   return (
     <Desk.Provider value={api}>
@@ -678,13 +737,16 @@ function App({ initial }) {
           <Toolbar />
           {error && <div className="save-error">Не сохранено. {error}</div>}
           {api.tool && <ToolBody key={api.tool} />}
-          {note ? (
+          {note?.kind ? (
+            !api.tool && <TypedDocument key={note.id} />
+          ) : note ? (
             <div className="note-surface" hidden={!!api.tool}>
               <Editor
                 openPlots={api.openPlots}
                 notes={api.notes}
                 note={note}
                 handle={editor}
+                cache={cache}
                 source={prefs.source}
                 numbers={prefs.numbers}
                 change={change}
@@ -709,16 +771,48 @@ if (preview) {
   new ResizeObserver(scale).observe(root);
 }
 const renderer = createRoot(root);
-try {
-  const initial = initialWorkspace();
-  renderer.render(<App initial={initial} />);
-} catch (error) {
-  renderer.render(
-    <div className="load-error">
-      <strong>Не удалось открыть заметки</strong>
-      <p>{error.message}</p>
-      <button onClick={() => window.ordn?.reveal()}>Показать папку</button>
-      <button onClick={() => location.reload()}>Повторить</button>
-    </div>,
-  );
+async function boot() {
+  try {
+    let initial = initialWorkspace();
+    if (window.ordn && initial.prefs.canvas?.boards?.length && !initial.prefs.canvasMigrated) {
+      const { convertBoard } = await loadDrawing();
+      const next = migrateBoards(initial, convertBoard);
+      const result = window.ordn.patch(patchSince(initial, next));
+      if (!result?.ok) throw new Error(result?.error || "Не удалось перенести холсты");
+      initial = next;
+    }
+    if (!window.ordn) {
+      const group = initial.prefs.groups[0];
+      const sample = (id, kind, name) => ({
+        id,
+        group,
+        star: false,
+        updated: Date.now(),
+        ...documentFields(kind, [], name),
+      });
+      const board = sample("board", "kanban", "План ремонта");
+      board.text += `- [ ] Выбрать светильник
+- [ ] Заказать образцы дуба
+- [ ] Собрать палитру <!-- ordn:doing -->
+- [x] Снять размеры комнаты
+`;
+      const canvas = sample("drawing", "canvas", "Схема студии");
+      const { convertBoard } = await loadDrawing();
+      canvas.drawing = convertBoard(readCanvas(undefined, initial.notes).boards[0], initial.notes);
+      initial.notes.unshift(board, canvas);
+      initial.prefs.tabs = ["n0", board.id, canvas.id];
+      initial.prefs.activeId = board.id;
+    }
+    renderer.render(<App initial={initial} />);
+  } catch (error) {
+    renderer.render(
+      <div className="load-error">
+        <strong>Не удалось открыть заметки</strong>
+        <p>{error.message}</p>
+        <button onClick={() => window.ordn?.reveal()}>Показать папку</button>
+        <button onClick={() => location.reload()}>Повторить</button>
+      </div>,
+    );
+  }
 }
+boot();

@@ -259,6 +259,10 @@
     background-color 120ms,
     border-color 120ms;
 }
+.tasks[data-local="true"] .task-card {
+  grid-template-rows: auto;
+  align-content: center;
+}
 .tasks .task-card:hover,
 .tasks .task-card:focus-within {
   background: #233447;
@@ -370,6 +374,9 @@
   grid-template-columns: minmax(0, 1fr) clamp(151px, 22cqw, 200px) 28%;
   border-bottom: 1px solid var(--line);
   flex: none;
+}
+.tasks[data-local="true"] .task-row {
+  grid-template-columns: minmax(0, 1fr) clamp(135px, 22cqw, 200px);
 }
 .tasks .task-row > div {
   display: flex;

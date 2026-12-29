@@ -61,14 +61,13 @@ try {
     const waitFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
     const out = {};
     for (let i = 0; i < 5; i++) {
-      for (const [tool, selector] of [
-        ["graph", ".graph canvas"],
-        ["tasks", ".task-card"],
-        ["canvas", ".cv-stage"],
-        ["plots", ".plots canvas"],
+      for (const [tool, code, selector] of [
+        ["graph", "Digit2", ".graph canvas"],
+        ["tasks", "Digit4", ".task-card"],
+        ["plots", "Digit5", ".plots canvas"],
       ]) {
         const before = performance.now();
-        document.querySelector("[data-tool=" + tool + "]").click();
+        window.dispatchEvent(new KeyboardEvent("keydown", { code, metaKey: true }));
         await waitFrame();
         if (!document.querySelector(selector)) throw new Error("Missing " + selector);
         await waitFrame();
@@ -112,6 +111,32 @@ try {
   assert.match(await win.locator(".graph-totals").innerText(), /3000 заметок · 6000 связей/);
   await win.keyboard.press("Meta+1");
   await win.locator(".cm-content").waitFor();
+  await win.getByRole("button", { name: "Создать", exact: true }).click();
+  // Measure from the actual click to the first painted editor, without Playwright's polling interval.
+  const timings = await win.evaluate(async () => {
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+    const measure = async (trigger, selector) => {
+      const start = performance.now();
+      trigger.click();
+      while (!document.querySelector(selector)) {
+        if (performance.now() - start > 12000) throw new Error("Missing " + selector);
+        await nextFrame();
+      }
+      await nextFrame();
+      return Math.round(performance.now() - start);
+    };
+    const surface = ".sketch-host .excalidraw canvas.interactive";
+    const first = await measure(document.querySelector("[data-create=canvas]"), surface);
+    const again = [];
+    for (let i = 0; i < 3; i++) {
+      await measure(document.querySelector(".tab [role=tab]"), ".cm-content");
+      again.push(
+        await measure(document.querySelector(".tab [role=tab] .doc-icon.canvas").closest("button"), surface),
+      );
+    }
+    return { first, again };
+  });
+  console.log("Canvas from click to view, ms:", timings);
   assert.deepEqual(errors, []);
 } finally {
   await app?.close();

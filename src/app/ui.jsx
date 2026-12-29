@@ -1,5 +1,15 @@
 import React, { createContext, useContext } from "react";
 
+import { FileText, PenTool, Columns3 } from "lucide-react";
+import { documentKinds } from "./documents";
+export function DocumentIcon({ kind = "markdown", size = 15 }) {
+  const Icon = { markdown: FileText, canvas: PenTool, kanban: Columns3 }[kind];
+  return <Icon size={size} className={"doc-icon " + kind} role="img" aria-label={documentKinds[kind]} />;
+}
+export function showMenu(e, open, type = "new", group) {
+  const { left, bottom } = e.currentTarget.getBoundingClientRect();
+  open({ type, group, x: left, y: bottom + 5 });
+}
 export const Desk = createContext(null);
 export const useDesk = () => useContext(Desk);
 

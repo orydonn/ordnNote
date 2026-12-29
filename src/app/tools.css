@@ -1,31 +1,3 @@
-.tool-links {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-top: 1px solid var(--line);
-  padding: 8px 0;
-  gap: 2px 4px;
-}
-.workbench .tool-links button {
-  padding: 0 9px;
-  height: 32px;
-  gap: 8px;
-  border-radius: 6px;
-  font-size: 13.5px;
-  font-weight: 480;
-}
-.tool-links svg {
-  color: var(--dim);
-}
-.tool-links button:hover svg {
-  color: var(--accent);
-}
-.tool-links button[aria-pressed="true"] {
-  background: var(--sel);
-  color: #d5e9ff;
-}
-.tool-links button[aria-pressed="true"] svg {
-  color: var(--accent);
-}
 .workbench .bar.tool-bar {
   padding-right: 12px;
   gap: 8px;
@@ -80,13 +52,6 @@
 }
 .workbench .pane {
   position: relative;
-}
-@media (max-width: 920px) {
-  .workbench .tool-links button {
-    font-size: 13px;
-    gap: 7px;
-    padding: 0 7px;
-  }
 }
 .editor-host .md-plot {
   background: #131e2b;

@@ -26,7 +26,10 @@ async function launch(dir = profile) {
 }
 const find = (selector) => page.locator(selector);
 const button = (name) => page.getByRole("button", { name, exact: true });
-const tool = (id) => find("[data-tool=" + id + "]").click();
+async function tool(id) {
+  if (id === "tasks" || id === "plots") await button("Меню ordnNote").click();
+  await find("[data-tool=" + id + "]").click();
+}
 const key = (k) => page.keyboard.press(k);
 const type = (str) => page.keyboard.insertText(str);
 const note = (name) => readFile(join(profile, "Notes", "Студия", name + ".md"), "utf8");
@@ -161,21 +164,6 @@ try {
   const md = await note("Домашняя студия");
   assert.ok(md.includes("- [x] " + task) && md.includes("Оформить проект <!-- ordn:doing -->"));
   await shot("table");
-  await key("Meta+3");
-  await find(".cv-stage").waitFor();
-  await shot("canvas");
-  const count = await find(".cv-card").count();
-  await find(".sidebar .project .note-row[title='План недели']").dragTo(find(".cv-stage"), {
-    steps: 14,
-    targetPosition: { x: 430, y: 418 },
-  });
-  await page.waitForFunction((count) => document.querySelectorAll(".cv-card").length === count + 1, count);
-  await find(".cv-card").filter({ hasText: "План недели" }).waitFor();
-  await button("Добавить текст (T)").click();
-  await find(".cv-card textarea").fill("Мои идеи для проекта");
-  await key("Escape");
-  await save();
-  assert.ok(JSON.stringify((await index()).prefs.canvas).includes("Мои идеи для проекта"));
   await key("Meta+n");
   await find(".cm-placeholder").waitFor();
   await type("# Математика\n\n");
@@ -225,8 +213,6 @@ try {
   await launch();
   await find(".md-plot canvas").waitFor();
   await find(".md-math-block .katex").waitFor();
-  await tool("canvas");
-  await find(".cv-card").filter({ hasText: "Мои идеи для проекта" }).waitFor();
   await tool("tasks");
   await find(".task-row[data-status=doing]").filter({ hasText: "Оформить проект" }).waitFor();
   await tool("graph");
@@ -239,7 +225,7 @@ try {
   await node("n1").click();
   await find(".tab.selected").filter({ hasText: "Свет и цвет" }).waitFor();
   await tool("graph");
-  for (const id of ["graph", "canvas", "tasks", "plots"]) {
+  for (const id of ["graph", "tasks", "plots"]) {
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(740, 560));
     if (id !== "graph") await tool(id);
     await shot("small-" + id);
@@ -253,15 +239,6 @@ try {
   await launch(empty);
   await tool("graph");
   await find(".graph-empty").waitFor();
-  await tool("canvas");
-  await find(".cv-empty").waitFor();
-  await key("t");
-  await find(".cv-card textarea").fill("Карта проекта");
-  await key("Escape");
-  await key("Meta+z");
-  await find(".cv-empty").waitFor();
-  await key("Meta+Shift+z");
-  await find(".cv-card").filter({ hasText: "Карта проекта" }).waitFor();
   await tool("tasks");
   await button("Новая задача").click();
   await find(".task-name").fill("Первая задача");
@@ -278,12 +255,10 @@ try {
   assert.equal((await readFile(first, "utf8")).trim(), "# Задачи\n\n- [x] Первая задача");
   await tool("tasks");
   await find(".task-card[data-status=done]").filter({ hasText: "Первая задача" }).waitFor();
-  await tool("canvas");
-  await find(".cv-card").filter({ hasText: "Карта проекта" }).waitFor();
-  console.log("Empty library, first task, canvas undo/redo and persistence passed.");
+  console.log("Empty library, first task and task persistence passed.");
   assert.deepEqual(errors, []);
   console.log(
-    "Graph navigation, hover, pinning, wiki link creation and undo, kanban drag, task editing, Markdown sync, canvas, math shortcuts, plots, narrow window and restart passed.",
+    "Graph navigation, hover, pinning, wiki link creation and undo, kanban drag, task editing, Markdown sync, math shortcuts, plots, narrow window and restart passed.",
   );
 } catch (error) {
   console.error(errors);

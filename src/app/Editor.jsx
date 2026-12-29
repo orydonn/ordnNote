@@ -50,9 +50,19 @@ const extensions = [
   mathExtension,
   keymap.of([...formattingKeys, ...historyKeymap, ...searchKeymap, indentWithTab, ...defaultKeymap]),
 ];
-export function Editor({ note, notes = [], source, numbers, handle, change, visit, focusNew, openPlots }) {
+export function Editor({
+  note,
+  notes = [],
+  source,
+  numbers,
+  handle,
+  cache,
+  change,
+  visit,
+  focusNew,
+  openPlots,
+}) {
   const mount = useRef(null),
-    cache = useRef(new Map()),
     actions = useRef(null);
   actions.current = { change, visit, notes, openPlots };
   useLayoutEffect(() => {

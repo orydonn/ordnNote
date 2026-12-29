@@ -28,6 +28,14 @@ const note = (id = "a", text = "# Свет\n\n- [ ] Лампа") => ({
 });
 const state = (...notes) => ({ notes, prefs: { activeId: notes[0]?.id, tabs: notes.map((n) => n.id) } });
 const read = (f) => fs.readFileSync(f, "utf8");
+const kanban = { ...note("k", "# Свет\n\n- [ ] Кабель <!-- ordn:doing -->\n- [x] Лампа"), kind: "kanban" };
+const scene = { type: "excalidraw", version: 2, elements: [], files: {}, appState: {} };
+const canvas = {
+  ...note("c", "# Свет\r\n\r\n[[Лампа]]"),
+  kind: "canvas",
+  drawing: JSON.stringify(scene, null, 2) + "\r\n",
+};
+const secondScene = JSON.stringify({ ...scene, elements: [{ type: "text", text: "Эскиз" }] });
 
 test("exact UTF-8 markdown, prefs, ordering and stable names after edits", (t) => {
   const { root, vault, index, file } = fixture(t);
@@ -49,6 +57,144 @@ test("exact UTF-8 markdown, prefs, ordering and stable names after edits", (t) =
   reader.save(loaded);
   assert.equal(read(file), loaded.notes[1].text);
   assert.deepEqual(createVault(root).load(), loaded);
+});
+
+test("old indexes accept typed documents without embedding Markdown or drawings", (t) => {
+  const { root, vault, index, dir, file } = fixture(t);
+  const { text, ...metadata } = note();
+  fs.mkdirSync(dir);
+  fs.writeFileSync(file, text);
+  const original = { ...metadata, file: "Свет.md" };
+  fs.writeFileSync(index, JSON.stringify({ notes: [original], prefs: { zoom: 2 } }));
+  assert.deepEqual(vault.load(), { notes: [note()], prefs: { zoom: 2 } });
+  const migrated = { ...canvas, id: "m", text: "# Доска", drawing: secondScene };
+  vault.patch({ notes: [kanban, canvas, migrated], order: ["a", "k", "c", "m"] });
+  assert.equal(read(file), text);
+  assert.equal(read(path.join(dir, "Свет (2).md")), kanban.text);
+  assert.equal(read(path.join(dir, "Свет.excalidraw")), canvas.drawing);
+  assert.equal(read(path.join(dir, "Доска.excalidraw")), secondScene);
+  assert.deepEqual(JSON.parse(read(index)).notes, [
+    original,
+    { ...metadata, id: "k", kind: "kanban", file: "Свет (2).md" },
+    { ...metadata, id: "c", kind: "canvas", file: "Свет.excalidraw", text: canvas.text },
+    { ...metadata, id: "m", kind: "canvas", file: "Доска.excalidraw", text: migrated.text },
+  ]);
+  const data = createVault(root).load();
+  assert.deepEqual(data, { notes: [note(), kanban, canvas, migrated], prefs: { zoom: 2 } });
+  data.notes[3].drawing = canvas.drawing;
+  vault.save(data);
+  assert.equal(read(path.join(dir, "Доска.excalidraw")), canvas.drawing);
+  assert.deepEqual(createVault(root).load(), data);
+});
+
+test("canvas links, copies, edits and moves preserve drawings and colliding paths", (t) => {
+  const { root, vault, dir } = fixture(t);
+  fs.mkdirSync(dir);
+  const unrelated = path.join(dir, "Свет.excalidraw");
+  fs.writeFileSync(unrelated, "external");
+  vault.save(state(canvas));
+  const file = path.join(dir, "Свет (2).excalidraw");
+  const ino = fs.statSync(file).ino;
+  const linked = { ...canvas, text: canvas.text + "\n[[Смета]]", star: true };
+  vault.patch({ notes: [linked] });
+  assert.equal(fs.statSync(file).ino, ino);
+  const copy = { ...linked, id: "copy" };
+  vault.patch({ notes: [copy], order: ["copy", "c"] });
+  const copied = path.join(dir, "Свет (3).excalidraw");
+  assert.equal(read(copied), canvas.drawing);
+  const edited = { ...copy, drawing: JSON.stringify({ ...scene, elements: [{ id: "line" }] }) };
+  vault.patch({ notes: [edited] });
+  assert.equal(read(copied), edited.drawing);
+  assert.equal(read(file), canvas.drawing);
+  const renamed = { ...edited, text: "# Новое имя\n[[Свет]]" };
+  vault.patch({ notes: [renamed] });
+  assert.equal(fs.existsSync(copied), false);
+  const moved = { ...renamed, group: "Личное" };
+  vault.save(state(moved, linked));
+  assert.equal(fs.existsSync(path.join(dir, "Новое имя.excalidraw")), false);
+  assert.equal(read(path.join(root, moved.group, "Новое имя.excalidraw")), edited.drawing);
+  assert.equal(read(unrelated), "external");
+  assert.deepEqual(createVault(root).load(), state(moved, linked));
+});
+
+test("save and patch reject type changes and invalid drawings without modifying existing documents", (t) => {
+  const { root, vault, index } = fixture(t);
+  const data = state(note(), kanban, canvas);
+  vault.save(data);
+  const raw = read(index);
+  for (const change of [{ ...kanban, id: "a" }, note("k"), { ...kanban, id: "c" }, { ...canvas, id: "k" }]) {
+    const updated = data.notes.map((row) => (row.id === change.id ? change : row));
+    assert.throws(() => vault.save(state(...updated)), /тип документа/);
+    assert.throws(() => vault.patch({ notes: [change] }), /тип документа/);
+  }
+  for (const bad of [
+    { ...note(), kind: "unknown" },
+    { ...kanban, drawing: canvas.drawing },
+    { ...canvas, text: "# \n[[Нет имени]]" },
+    { ...canvas, drawing: undefined },
+    { ...canvas, drawing: scene },
+    { ...canvas, drawing: "{" },
+    { ...canvas, drawing: "null" },
+    { ...canvas, drawing: JSON.stringify({ ...scene, version: 1 }) },
+    { ...canvas, drawing: JSON.stringify({ ...scene, elements: {} }) },
+    { ...canvas, drawing: JSON.stringify({ ...scene, files: [] }) },
+    { ...canvas, drawing: JSON.stringify({ ...scene, appState: null }) },
+    { ...canvas, drawing: JSON.stringify({ type: "ordn-legacy", board: [] }) },
+  ]) {
+    assert.throws(() => vault.patch({ notes: [bad] }));
+  }
+  assert.throws(() => vault.save(state(...data.notes, { ...canvas, id: "new", drawing: "{}" })));
+  assert.equal(read(index), raw);
+  assert.deepEqual(createVault(root).load(), data);
+});
+
+test("external drawing conflicts are detected and damaged JSON reloads verbatim until repaired", (t) => {
+  const { root, vault, dir } = fixture(t);
+  const file = path.join(dir, "Свет.excalidraw");
+  vault.save(state(canvas, kanban));
+  const damaged = '{ "type": "excalidraw", "elements": [\r\n';
+  fs.writeFileSync(file, damaged);
+  assert.throws(() => vault.patch({ notes: [{ ...canvas, star: true }] }), /вне приложения/);
+  assert.throws(() => vault.save(state({ ...canvas, drawing: secondScene }, kanban)), /вне приложения/);
+  assert.throws(() => vault.patch({ notes: [{ ...canvas, text: "# Новое имя" }] }), /вне приложения/);
+  const data = vault.load();
+  assert.deepEqual(data.notes[0], { ...canvas, drawing: damaged });
+  data.notes[1].text += "\n- [ ] Торшер";
+  vault.save(data);
+  vault.patch({ notes: [{ ...data.notes[0], star: true }] });
+  assert.equal(read(file), damaged);
+  assert.throws(() => vault.patch({ notes: [{ ...canvas, drawing: "{}" }] }));
+  const repaired = { ...canvas, updated: canvas.updated + 1 };
+  vault.patch({ notes: [repaired] });
+  assert.throws(() => vault.patch({ notes: [canvas] }), /Устаревшая/);
+  assert.deepEqual(createVault(root).load(), state(repaired, data.notes[1]));
+  fs.unlinkSync(file);
+  assert.throws(() => createVault(root).load(), /Не найдена/);
+});
+
+test("typed indexes enforce file extensions, canvas metadata and symlink protection", (t) => {
+  const { vault, root, index, dir, temp } = fixture(t);
+  vault.save(state(canvas, kanban));
+  const data = JSON.parse(read(index));
+  const [drawing, board] = data.notes;
+  for (const row of [
+    { ...drawing, file: board.file },
+    { ...drawing, text: undefined },
+    { ...drawing, drawing: canvas.drawing },
+    { ...board, kind: "unknown" },
+    { ...board, file: drawing.file },
+  ]) {
+    fs.writeFileSync(index, JSON.stringify({ notes: [row], prefs: {} }));
+    assert.throws(() => createVault(root).load());
+  }
+  fs.writeFileSync(index, JSON.stringify(data));
+  const file = path.join(dir, drawing.file);
+  const outside = path.join(temp, "outside.excalidraw");
+  fs.renameSync(file, outside);
+  fs.symlinkSync(outside, file);
+  assert.throws(() => createVault(root).load(), /Небезопасный/);
+  assert.throws(() => vault.patch({ notes: [{ ...canvas, drawing: secondScene }] }), /Небезопасный/);
+  assert.equal(read(outside), canvas.drawing);
 });
 
 test("the first nonempty line is the filename, with or without a Markdown heading", (t) => {
@@ -194,6 +340,31 @@ test("failed index publication rolls back replacements and uncommitted new paths
   assert.deepEqual(createVault(root).load(), next);
 });
 
+test("failed mixed patch restores drawing bytes and rolls back renamed canvases and kanban edits", (t) => {
+  const { root, vault, index, dir } = fixture(t);
+  const second = { ...canvas, id: "m", text: "# Доска", drawing: secondScene };
+  const initial = state(canvas, kanban, second);
+  vault.save(initial);
+  const patch = {
+    notes: [
+      { ...canvas, text: "# Свет\n[[Лента]]", drawing: secondScene },
+      { ...kanban, text: kanban.text + "\n- [ ] Лента" },
+      { ...second, text: "# Схема", drawing: canvas.drawing },
+    ],
+  };
+  const rename = fs.renameSync;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    if (to === index) throw new Error("Cannot publish");
+    rename(from, to);
+  });
+  assert.throws(() => vault.patch(patch), /Cannot publish/);
+  t.mock.restoreAll();
+  assert.deepEqual(createVault(root).load(), initial);
+  assert.equal(fs.existsSync(path.join(dir, "Схема.excalidraw")), false);
+  vault.patch(patch);
+  assert.deepEqual(createVault(root).load(), state(...patch.notes));
+});
+
 test("patch creates notes in the given order and reserves colliding names across batches", (t) => {
   const { root, vault, file, dir, index } = fixture(t);
   const a = note(),
@@ -298,11 +469,11 @@ test("stale patches cannot overwrite a newer note, external Markdown or another 
   assert.equal(read(file), "external");
 });
 
-test("prefs and single-note patches skip unrelated Markdown", (t) => {
-  const { root, vault, file, index } = fixture(t);
+test("prefs and single-note patches skip unrelated Markdown and drawings", (t) => {
+  const { root, vault, file, index, dir } = fixture(t);
   const a = note(),
     b = note("b", "# Смета");
-  vault.save(state(a, b));
+  vault.save(state(a, b, canvas));
   const ino = fs.statSync(file).ino;
   const open = t.mock.method(fs, "openSync");
   vault.patch({ notes: [], prefs: { activeId: "b" } });
@@ -310,10 +481,11 @@ test("prefs and single-note patches skip unrelated Markdown", (t) => {
   const opened = open.mock.calls.map((call) => call.arguments[0]);
   assert.ok(opened.includes(index));
   assert.ok(!opened.includes(file));
+  assert.ok(!opened.includes(path.join(dir, "Свет.excalidraw")));
   assert.equal(fs.statSync(file).ino, ino);
   t.mock.restoreAll();
   assert.deepEqual(createVault(root).load(), {
-    notes: [a, { ...b, text: "# Смета\nправки" }],
+    notes: [a, { ...b, text: "# Смета\nправки" }, canvas],
     prefs: { activeId: "b" },
   });
 });

@@ -2,6 +2,26 @@ import { createLinkResolver } from "../internalLinks.js";
 import { nameKey, title } from "../model.js";
 import { indexNote } from "../noteIndex.js";
 
+// A dropped card is an explicit link by immutable document ID. A broken
+// external drawing must not prevent the rest of the library from opening.
+const parsedCards = new WeakMap();
+function cardTargets(note) {
+  if (note.kind !== "canvas" || !note.drawing?.includes("ordnnote://note/")) return [];
+  const previous = parsedCards.get(note);
+  if (previous?.source === note.drawing) return previous.ids;
+  const ids = new Set();
+  try {
+    for (const element of JSON.parse(note.drawing).elements) {
+      const id = typeof element?.link === "string" && element.link.match(/^ordnnote:\/\/note\/([^/]+)$/)?.[1];
+      if (id && !element.isDeleted) ids.add(id);
+    }
+  } catch {
+    ids.clear();
+  }
+  parsedCards.set(note, { source: note.drawing, ids });
+  return ids;
+}
+
 export function buildGraph(notes) {
   const byId = new Map(),
     groups = new Map();
@@ -24,14 +44,15 @@ export function buildGraph(notes) {
   const resolve = createLinkResolver(byId.values(), (node) => node.name);
   for (const note of notes) {
     const from = byId.get(note.id);
-    for (const link of indexNote(note).links) {
-      const to = resolve(from, link);
-      if (!to || to === from) continue;
+    function connect(to) {
+      if (!to || to === from) return;
       from.outgoing.add(to.id);
       to.incoming.add(from.id);
       from.neighbors.add(to.id);
       to.neighbors.add(from.id);
     }
+    for (const link of indexNote(note).links) connect(resolve(from, link));
+    for (const id of cardTargets(note)) connect(byId.get(id));
   }
   // Opposite links share a stroke. Keep the two directions for traversal.
   const nodes = [...byId.values()],

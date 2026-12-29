@@ -86,7 +86,10 @@ function installMenu(win) {
       {
         label: "Файл",
         submenu: [
+          item("Создать…", "Alt+Cmd+N", "choose"),
           item("Новая заметка", "Cmd+N", "new"),
+          item("Новый холст", "Cmd+3", "canvas"),
+          { label: "Новый канбан", click: () => win.webContents.send("notes:command", "kanban") },
           item("Новая папка с заметкой…", "Shift+Cmd+N", "folder"),
           { type: "separator" },
           item("Сохранить", "Cmd+S", "save"),
@@ -128,9 +131,9 @@ function installMenu(win) {
     // the renderer's keydown handler and the native menu can run it again.
     const symbols = { Backslash: "\\", BracketLeft: "[", BracketRight: "]" };
     win.webContents.on("before-input-event", (event, input) => {
-      if (input.type !== "keyDown" || !input.meta || input.control || input.alt) return;
-      const key = symbols[input.code] ?? input.code.replace(/^Key/, "");
-      const run = shortcuts.get((input.shift ? "Shift+Cmd+" : "Cmd+") + key);
+      if (input.type !== "keyDown" || !input.meta || input.control) return;
+      const key = symbols[input.code] ?? input.code.replace(/^(Key|Digit)/, "");
+      const run = shortcuts.get((input.alt ? "Alt+" : "") + (input.shift ? "Shift+Cmd+" : "Cmd+") + key);
       if (!run) return;
       event.preventDefault();
       if (!input.isAutoRepeat) run();

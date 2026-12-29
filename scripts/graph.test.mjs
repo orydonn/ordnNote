@@ -142,3 +142,16 @@ test("large graph traverses a deep chain iteratively and keeps label count bound
   assert.equal(labels.length, 1);
   assert.equal(labels[0].p.id, points[567].id);
 });
+
+test("dropped cards link canvases to notes by id, ignoring deleted, unreachable and duplicate destinations", () => {
+  const drawing = { id: "sketch", text: "# План", group: "Папка", kind: "canvas" };
+  const target = { id: "doc", text: "# Новое название", group: "Папка" };
+  const link = "ordnnote://note/doc";
+  const graph = (elements) => buildGraph([{ ...drawing, drawing: JSON.stringify({ elements }) }, target]);
+  assert.deepEqual(
+    graph([{ link }, { link }, { link: "ordnnote://note/sketch" }, { link: "ordnnote://note/absent" }]).edges,
+    [{ from: "sketch", to: "doc", both: false }],
+  );
+  assert.equal(graph([{ link, isDeleted: true }, { link: "https://example.com/doc" }]).edges.length, 0);
+  assert.equal(buildGraph([{ ...drawing, drawing: "{" + link }, target]).edges.length, 0);
+});

@@ -44,7 +44,7 @@
   user-select: none;
   --sidebar: clamp(236px, 22%, 277px);
 }
-.workbench :where(button, input, kbd),
+.workbench :where(button, input, kbd):not(:where(.sketch-host *)),
 .load-error button {
   appearance: none;
   display: inline-block;
@@ -58,7 +58,7 @@
   background: none;
   color: inherit;
 }
-.workbench :where(button),
+.workbench :where(button):not(:where(.sketch-host *)),
 .load-error button {
   cursor: pointer;
   transition:
@@ -74,11 +74,11 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.workbench :where(button:enabled:hover) {
+.workbench :where(button:enabled:hover):not(:where(.sketch-host *)) {
   color: var(--text);
   background: var(--hover);
 }
-.workbench :where(svg) {
+.workbench :where(svg):not(:where(.sketch-host *)) {
   display: block;
   flex-shrink: 0;
   stroke-width: 1.75;
@@ -116,13 +116,13 @@
   color: var(--text);
   background: var(--hover);
 }
-.workbench .sidebar,
+.workbench > .sidebar,
 .workbench .pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
 }
-.sidebar {
+.workbench > .sidebar {
   flex: none;
   width: var(--sidebar);
   color: var(--sub);
@@ -166,7 +166,6 @@
   padding-inline: 6px 10px;
   border-radius: 6px;
   align-self: start;
-  margin: 5px 0 11px;
   flex-shrink: 0;
 }
 .brand svg:first-child {
@@ -176,7 +175,7 @@
   color: var(--dim);
   margin-left: 3px;
 }
-.workbench nav {
+.workbench > .sidebar > nav {
   border-top: 1px solid var(--line);
   min-height: 0;
   flex: 1;
@@ -249,17 +248,6 @@
 .nested {
   padding-left: 12px;
 }
-.nested .note-row {
-  padding-left: 15px;
-  gap: 11px;
-}
-.nested .note-row i {
-  width: 6px;
-  height: 6px;
-  flex: none;
-  border-radius: 6px;
-  background: #627591;
-}
 .note-row[aria-current="page"] {
   background: var(--sel);
   color: #c6e2ff;
@@ -267,10 +255,6 @@
 }
 .note-row[aria-current="page"] time {
   color: #a7c7ea;
-}
-.note-row[aria-current="page"] i {
-  background: var(--accent);
-  box-shadow: 0 0 0 3px #8dbeff13;
 }
 .workbench .user {
   flex-shrink: 0;
@@ -582,7 +566,7 @@
   .workbench .note-row {
     font-size: 13px;
   }
-  .workbench .sidebar {
+  .workbench > .sidebar {
     padding-inline: 8px;
   }
   .workbench .crumb {
@@ -593,7 +577,7 @@
   }
 }
 @media (max-width: 640px) {
-  .full .workbench:not(.collapsed) .sidebar {
+  .full .workbench:not(.collapsed) > .sidebar {
     position: absolute;
     background: var(--rail);
     top: 0;
@@ -662,10 +646,10 @@
   font-size: 15px;
   font-weight: 500;
 }
-.welcome button > svg:first-child {
+.welcome > div > button > svg:first-child {
   color: var(--accent);
 }
-.welcome button > svg:last-child,
+.welcome > div > button > svg:last-child,
 .welcome kbd {
   color: var(--dim);
 }
@@ -711,4 +695,69 @@
 }
 .library .option:hover svg:last-child {
   color: var(--accent);
+}
+.identity {
+  margin: 4px 0 10px;
+  flex-shrink: 0;
+}
+.identity .tool[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--sel);
+}
+.workbench .nested .note-row {
+  padding-left: 12px;
+  gap: 8px;
+}
+.doc-icon.markdown {
+  color: var(--dim);
+}
+:is(.note-row[aria-current="page"], .selected) .doc-icon.markdown {
+  color: var(--accent);
+}
+.doc-icon.canvas {
+  color: #7bcebc;
+}
+.doc-icon.kanban {
+  color: #b19bea;
+}
+.workbench .rename-doc {
+  gap: 7px;
+  min-width: 0;
+  border-radius: 4px;
+  padding: 2px 6px;
+}
+.rename-doc svg {
+  color: var(--dim);
+}
+.crumb .saved {
+  padding-right: 7px;
+  font-size: 12px;
+  color: var(--dim);
+}
+.workbench .welcome .welcome-kinds {
+  gap: 9px;
+  margin: 3px 0 7px;
+}
+.workbench .welcome .welcome-kinds button {
+  flex: 1;
+  margin: 0;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  height: 38px;
+}
+.workbench .create .folder-kinds {
+  gap: 5px;
+  margin: 12px 0;
+}
+.workbench .create .folder-kinds button {
+  padding: 0 9px;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  font-size: 13px;
+}
+.folder-kinds button[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--text);
 }

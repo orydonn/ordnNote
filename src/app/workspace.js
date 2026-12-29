@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { exampleWorkspace, nameKey, title, titleEdit, withTitle } from "./model";
 import { createLinkResolver, wikiBase } from "./internalLinks";
 
+import { documentFields } from "./documents";
 import { prepareIndex } from "./noteIndex";
 import { syntaxTree } from "@codemirror/language";
 import { isolateHistory } from "@codemirror/commands";
@@ -34,6 +35,7 @@ export function useWorkspace(initial, startTool = null) {
   const acknowledged = useRef(initial);
   const [history, remember] = useState(() => startHistory(initial.prefs.activeId));
   const frame = useRef(0);
+  const viewports = useRef(new Map());
   const editor = useRef(),
     focusNew = useRef(null);
   const { prefs } = data;
@@ -167,9 +169,9 @@ export function useWorkspace(initial, startTool = null) {
     if (id === prefs.activeId) go(tabs[prefs.tabs.indexOf(id)] ?? tabs.at(-1), { tabs });
     else prefsChange({ tabs });
   }
-  function insert(text, group, keepTool = false) {
+  function insert(text, group, keepTool = false, fields = {}) {
     const id = crypto.randomUUID();
-    const next = { id, group, text, star: false, updated: Date.now() };
+    const next = { id, group, text, ...fields, star: false, updated: Date.now() };
     const all = [next, ...latest.current.notes];
     if (keepTool) {
       const current = latest.current.prefs;
@@ -183,7 +185,7 @@ export function useWorkspace(initial, startTool = null) {
       });
       if (!current.activeId) remember(startHistory(id));
     } else {
-      focusNew.current = id;
+      focusNew.current = fields.kind ? null : id;
       go(id, { notes: all });
     }
     return id;
@@ -191,17 +193,34 @@ export function useWorkspace(initial, startTool = null) {
   function create(name = "", group = note?.group ?? prefs.groups[0] ?? "Заметки") {
     insert(name ? "# " + name + "\n\n" : "", group);
   }
+  function createDocument(kind, group = note?.group ?? prefs.groups[0] ?? "Заметки") {
+    const { text, ...fields } = documentFields(kind, latest.current.notes);
+    return insert(text, group, false, fields);
+  }
+  function changeDrawing(id, drawing) {
+    update(
+      {
+        notes: latest.current.notes.map((n) =>
+          n.id === id && n.kind === "canvas" ? { ...n, drawing, updated: Date.now() } : n,
+        ),
+      },
+      true,
+    );
+  }
   function duplicate(id) {
     const current = latest.current.notes.find((n) => n.id === id);
     const names = new Set(latest.current.notes.map((n) => nameKey(title(n))));
     const base = title(current);
     let name = base + " (копия)";
     for (let i = 2; names.has(nameKey(name)); i++) name = base + " (копия " + i + ")";
-    insert(withTitle(current.text, name), current.group);
+    insert(withTitle(current.text, name), current.group, false, {
+      ...(current.kind && { kind: current.kind }),
+      ...(current.kind === "canvas" && { drawing: current.drawing }),
+    });
   }
   function rename(id, name) {
     hide();
-    if (id !== prefs.activeId) {
+    if (id !== prefs.activeId || !editor.current) {
       const current = latest.current.notes.find((n) => n.id === id);
       change(id, withTitle(current.text, name));
       return;
@@ -336,6 +355,7 @@ export function useWorkspace(initial, startTool = null) {
     });
   }
   const toggleSource = () => {
+    if (note?.kind) return;
     setTool(null);
     prefsChange({ source: !prefs.source });
     hide();
@@ -345,6 +365,9 @@ export function useWorkspace(initial, startTool = null) {
     const actions = {
       find: () => (dialog?.type === "find" ? hide() : open({ type: "find" })),
       new: () => create(),
+      choose: () => open({ type: "new" }),
+      canvas: () => createDocument("canvas"),
+      kanban: () => createDocument("kanban"),
       folder: () => open({ type: "folder" }),
       save,
       source: toggleSource,
@@ -361,10 +384,18 @@ export function useWorkspace(initial, startTool = null) {
       hide();
       return;
     }
-    if ((!e.metaKey && !e.ctrlKey) || e.altKey || e.shiftKey) return;
+    if (!e.metaKey && !e.ctrlKey) return;
+    if (e.altKey || e.shiftKey) {
+      if (e.code === "KeyN" && e.altKey !== e.shiftKey) {
+        e.preventDefault();
+        runCommand(e.shiftKey ? "folder" : "choose");
+      }
+      return;
+    }
     if (/^Digit[1-5]$/.test(e.code)) {
       e.preventDefault();
-      showTool([null, "graph", "canvas", "tasks", "plots"][Number(e.code.at(-1)) - 1]);
+      if (e.code === "Digit3") createDocument("canvas");
+      else showTool([null, "graph", null, "tasks", "plots"][Number(e.code.at(-1)) - 1]);
       return;
     }
     const name = keyCommands[e.code];
@@ -397,6 +428,9 @@ export function useWorkspace(initial, startTool = null) {
     travel,
     go,
     create,
+    createDocument,
+    changeDrawing,
+    viewports: viewports.current,
     star,
     closeTab,
     visit,

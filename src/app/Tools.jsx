@@ -1,7 +1,6 @@
-import React, { memo, useRef, useCallback } from "react";
+import React, { memo, useMemo, useRef, useCallback } from "react";
 import {
   Waypoints,
-  PanelsTopLeft,
   Columns3,
   ChartSpline,
   X,
@@ -20,30 +19,26 @@ import { title } from "./model";
 
 const tools = {
   graph: { icon: Waypoints, name: "Граф", view: memo(Graph) },
-  canvas: { icon: PanelsTopLeft, name: "Канвас", view: memo(Canvas) },
   tasks: { icon: Columns3, name: "Задачи", view: memo(Tasks) },
   plots: { icon: ChartSpline, name: "Графики", view: memo(Plots) },
 };
 
-export function ToolLinks() {
-  const { tool, showTool } = useDesk();
+export function TypedDocument() {
+  const { note, notes, changeDrawing, go, editNote, addNote, prefs, prefsChange, viewports } = useDesk();
+  const localNotes = useMemo(() => [note], [note]);
+  if (note.kind === "canvas")
+    return <Canvas note={note} notes={notes} onSave={changeDrawing} openNote={go} viewports={viewports} />;
   return (
-    <div className="tool-links" role="group" aria-label="Инструменты">
-      {Object.entries(tools).map(([id, { name, icon: Icon }], i) => (
-        <button
-          key={id}
-          type="button"
-          className="row"
-          data-tool={id}
-          aria-pressed={tool === id}
-          title={name + "  ⌘" + (i + 2)}
-          onClick={() => showTool(tool === id ? null : id)}
-        >
-          <Icon size={16} />
-          {name}
-        </button>
-      ))}
-    </div>
+    <Tasks
+      local
+      notes={localNotes}
+      activeId={note.id}
+      value={prefs.kanbans?.[note.id]}
+      onChange={(value) => prefsChange({ kanbans: { ...prefs.kanbans, [note.id]: value } })}
+      openNote={go}
+      editNote={editNote}
+      addNote={addNote}
+    />
   );
 }
 
@@ -73,7 +68,7 @@ export function ToolHeader({ children }) {
         title="К заметкам  ⌘1"
         aria-label="К заметкам"
       >
-        <span className="clip">{note ? title(note) + ".md" : "К заметкам"}</span>
+        <span className="clip">{note ? title(note) + (note.kind ? "" : ".md") : "К заметкам"}</span>
         <X size={15} />
       </button>
     </header>
@@ -92,9 +87,13 @@ export function ToolBody() {
   const addNote = useCallback((text) => actions.current.addNote(text), []);
   const insertPlot = useCallback((expressions) => actions.current.insertPlot(expressions), []);
   const View = tools[tool].view;
+  const items = useMemo(
+    () => (tool === "tasks" ? notes.filter((n) => n.kind !== "canvas") : notes),
+    [tool, notes],
+  );
   return (
     <View
-      notes={notes}
+      notes={items}
       activeId={prefs.activeId}
       value={prefs[tool]}
       onChange={onChange}

@@ -13,7 +13,8 @@ import { statuses } from "./markdown.js";
 import { StatusIcon } from "./TaskPopup.jsx";
 
 const dragType = "application/x-ordnnote-task";
-const fields = { text: "Задача", status: "Статус", source: "Заметка" };
+const localFields = { text: "Задача", status: "Статус" };
+const allFields = { ...localFields, source: "Заметка" };
 const collator = new Intl.Collator("ru", { numeric: true, sensitivity: "base" });
 const order = Object.keys(statuses);
 
@@ -43,7 +44,7 @@ function Item({ task, table, actions, index }) {
       <span>{name}</span>
     </button>
   );
-  const sourceButton = (
+  const sourceButton = !actions.local && (
     <button
       className="task-source"
       onClick={() => actions.openNote(note.id)}
@@ -77,7 +78,7 @@ function Item({ task, table, actions, index }) {
           {titleButton}
         </div>
         <div role="cell">{statusButton}</div>
-        <div role="cell">{sourceButton}</div>
+        {sourceButton && <div role="cell">{sourceButton}</div>}
       </div>
     );
   }
@@ -109,7 +110,8 @@ function TaskList({ tasks, actions, table = false }) {
   const box = useRef(null);
   const [offset, setOffset] = useState(0);
   const [{ width, height }, setSize] = useState({ width: 250, height: 800 });
-  const step = table ? 44 : width < 217 ? 110 : 92;
+  const cardStep = (width < 217 ? 110 : 92) - (actions.local ? 20 : 0);
+  const step = table ? 44 : cardStep;
   const lastStep = useRef(step);
   const { reveal, scope } = actions;
   useLayoutEffect(() => {
@@ -226,6 +228,7 @@ export function Board({ tasks, actions }) {
 }
 
 export function Table({ tasks, actions, sort, setSort }) {
+  const fields = actions.local ? localFields : allFields;
   const field = sort?.field;
   const desc = sort?.desc === true;
   const list = useMemo(
@@ -239,7 +242,7 @@ export function Table({ tasks, actions, sort, setSort }) {
             return desc ? -diff : diff;
           })
         : tasks,
-    [tasks, field, desc],
+    [tasks, fields, field, desc],
   );
   return (
     <div className="tasks-table" role="table" aria-label="Задачи" aria-rowcount={list.length + 1}>
