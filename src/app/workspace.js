@@ -3,6 +3,7 @@ import { exampleWorkspace, nameKey, title, titleEdit, withTitle } from "./model"
 import { createLinkResolver, wikiBase } from "./internalLinks";
 
 import { documentFields } from "./documents";
+import { planRemoval } from "./removal";
 import { prepareIndex } from "./noteIndex";
 import { syntaxTree } from "@codemirror/language";
 import { isolateHistory } from "@codemirror/commands";
@@ -30,6 +31,7 @@ export function useWorkspace(initial, startTool = null) {
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(!!window.ordn);
   const [dialog, open] = useState(null);
+  const removing = useRef(false);
   const [plotOrigin, setPlotOrigin] = useState(null);
   const [tool, setTool] = useState(startTool);
   const acknowledged = useRef(initial);
@@ -266,6 +268,41 @@ export function useWorkspace(initial, startTool = null) {
     });
     hide();
   }
+  function askRemoval(target) {
+    const ids = latest.current.notes
+      .filter((n) => (target.id ? n.id === target.id : n.group === target.group))
+      .map((n) => n.id);
+    open({ type: "remove", target, ids, archivedCount: ids.filter((id) => archived.has(id)).length });
+  }
+  async function remove(permanent) {
+    if (removing.current || dialog?.type !== "remove") return;
+    const { target, ids } = dialog;
+    removing.current = true;
+    try {
+      // Flush the most recent keystrokes, including a newly created document,
+      // before sending an explicit deletion request for the confirmed IDs.
+      if (!save()) throw new Error("Сначала нужно сохранить последние изменения.");
+      const next = planRemoval(latest.current, history, target);
+      if (ids.length !== next.ids.length || ids.some((id, i) => id !== next.ids[i]))
+        throw new Error("Состав проекта изменился. Откройте меню заново.");
+      if (window.ordn) {
+        open({ ...dialog, busy: true, error: null });
+        const result = await window.ordn.remove({ target, ids, prefs: next.data.prefs, permanent });
+        if (!result?.ok) throw new Error(result?.error || "Не удалось удалить файлы.");
+      }
+      for (const id of ids) viewports.current.delete(id);
+      if (ids.includes(plotOrigin?.id)) setPlotOrigin(null);
+      if (!next.data.prefs.activeId) setTool(null);
+      acknowledged.current = latest.current = next.data;
+      remember(next.history);
+      setData(next.data);
+      open(null);
+    } catch (error) {
+      open({ ...dialog, busy: false, error: error.message });
+    } finally {
+      removing.current = false;
+    }
+  }
   function visit(link) {
     const current = latest.current;
     const { activeId } = current.prefs;
@@ -289,6 +326,7 @@ export function useWorkspace(initial, startTool = null) {
     return true;
   }
   function hide() {
+    if (removing.current) return;
     open(null);
     if (!tool) editor.current?.focus();
   }
@@ -362,6 +400,7 @@ export function useWorkspace(initial, startTool = null) {
   };
   const toggleSide = () => prefsChange({ sidebar: !prefs.sidebar });
   const runCommand = useEffectEvent((name) => {
+    if (dialog?.type === "remove") return;
     const actions = {
       find: () => (dialog?.type === "find" ? hide() : open({ type: "find" })),
       new: () => create(),
@@ -385,6 +424,7 @@ export function useWorkspace(initial, startTool = null) {
       return;
     }
     if (!e.metaKey && !e.ctrlKey) return;
+    if (dialog?.type === "remove") return;
     if (e.altKey || e.shiftKey) {
       if (e.code === "KeyN" && e.altKey !== e.shiftKey) {
         e.preventDefault();
@@ -450,6 +490,8 @@ export function useWorkspace(initial, startTool = null) {
     examples,
     move,
     archive,
+    askRemoval,
+    remove,
     duplicate,
     rename,
     renameGroup,

@@ -105,7 +105,8 @@ function createVault(rootDir) {
   const initial = stat(root);
   check(initial.isDirectory(), "Небезопасная папка хранилища");
   const index = path.join(root, indexName);
-  let snapshot;
+  let snapshot,
+    removing = false;
 
   function verifyRoot() {
     const now = stat(root);
@@ -135,6 +136,7 @@ function createVault(rootDir) {
     check(read(file) === row.body, "Заметка изменена вне приложения: " + row.file);
   }
   function load() {
+    check(!removing, "Дождитесь завершения удаления");
     verifyRoot();
     const raw = readBytes(index);
     const data = raw === null ? { notes: [], prefs: {} } : JSON.parse(raw.toString("utf8"));
@@ -155,6 +157,7 @@ function createVault(rootDir) {
   }
 
   function commit(data, mode) {
+    check(!removing, "Дождитесь завершения удаления");
     const changes = validate(data, mode);
     if (!snapshot) load();
     const previous = snapshot.entries;
@@ -274,6 +277,106 @@ function createVault(rootDir) {
       if (read(file) === old.body) fs.unlinkSync(file);
     }
   }
-  return { load, save: (data) => commit(data, "save"), patch: (data) => commit(data, "patch") };
+
+  // Deletion requires an explicit target and the exact set shown in the confirmation.
+  // A truncated save, a stale renderer, or a path sent over IPC cannot request removal.
+  async function remove({ target, ids, prefs, permanent = false }, trashItem) {
+    check(!removing, "Дождитесь завершения удаления");
+    if (!snapshot) load();
+    check(object(target) && Object.keys(target).length === 1 && Array.isArray(ids) && object(prefs));
+    check(typeof permanent === "boolean");
+    const project = Object.hasOwn(target, "group");
+    if (project) check(safeName(target.group));
+    else check(Object.hasOwn(target, "id") && snapshot.entries.has(target.id), "Файл не найден");
+
+    const rows = new Map();
+    for (const [id, row] of snapshot.entries) {
+      if (project ? row.group === target.group : id === target.id) rows.set(id, row);
+    }
+    if (project && !rows.size) check(snapshot.prefs.groups?.includes(target.group), "Проект не найден");
+    check(
+      ids.length === rows.size && new Set(ids).size === rows.size && ids.every((id) => rows.has(id)),
+      "Состав проекта изменился. Откройте меню заново.",
+    );
+    verifyRoot();
+    verifyIndex();
+    const group = project ? target.group : rows.get(target.id).group;
+    const dir = path.join(root, group);
+    if (stat(dir)) directory(group);
+    for (const row of rows.values()) verifyFile(row);
+    const notes = JSON.parse(snapshot.raw).notes.filter((n) => !rows.has(n.id));
+    prefs = structuredClone(prefs);
+    const raw = Buffer.from(JSON.stringify({ notes, prefs }));
+    const entries = new Map(snapshot.entries);
+    for (const id of rows.keys()) entries.delete(id);
+
+    // Keep originals available for rollback until the new index has committed.
+    const stage = fs.mkdtempSync(path.join(root, ".trash-"));
+    const originalStage = stat(stage);
+    const sameStage = () => {
+      const current = stat(stage);
+      return current?.isDirectory() && current.ino === originalStage.ino && current.dev === originalStage.dev;
+    };
+    const stagedIndex = path.join(stage, indexName);
+    const item = path.join(stage, project ? group : rows.get(target.id).file);
+    const retired = [];
+    let rollbackError;
+    removing = true;
+    try {
+      fs.writeFileSync(stagedIndex, raw, { flag: "wx", mode: 0o600, flush: true });
+      if (!permanent) {
+        // Trash one item, even for a whole project. Send only indexed files,
+        // leaving the live library intact until the OS accepts the request.
+        if (project) fs.mkdirSync(item, { mode: 0o700 });
+        for (const row of rows.values()) {
+          const dest = project ? path.join(item, row.file) : item;
+          fs.linkSync(location(row), dest);
+          verifyFile(row, dest);
+        }
+        await trashItem(item);
+        verifyRoot();
+        check(sameStage(), "Папка удаления изменилась");
+        check(!stat(item), "Не удалось переместить в Корзину");
+      }
+      verifyIndex();
+      check(readBytes(stagedIndex)?.equals(raw), "Список заметок изменился во время удаления");
+      for (const row of rows.values()) {
+        verifyFile(row);
+        const backup = path.join(stage, ".old-" + retired.length);
+        fs.renameSync(location(row), backup);
+        retired.push({ row, backup });
+        verifyFile(row, backup);
+      }
+      verifyIndex();
+      fs.renameSync(stagedIndex, index);
+      snapshot = { raw, entries, prefs };
+    } catch (error) {
+      for (const { row, backup } of retired) {
+        try {
+          // Don't overwrite a new file a different editor created in the meantime.
+          fs.linkSync(backup, location(row));
+        } catch (failure) {
+          rollbackError ??= failure;
+        }
+      }
+      if (rollbackError)
+        throw new Error("Не удалось вернуть часть файлов. Резервные копии в " + stage, { cause: error });
+      throw error;
+    } finally {
+      removing = false;
+      if (!rollbackError && sameStage()) fs.rmSync(stage, { recursive: true, force: true });
+    }
+    // Never recursively delete a project directory. Keep any unrelated files.
+    if (project) {
+      try {
+        fs.rmdirSync(dir);
+      } catch (error) {
+        // The index has committed. A missing, nonempty or locked directory is harmless.
+        if (!["ENOENT", "ENOTEMPTY", "EEXIST"].includes(error.code))
+          console.warn("Не удалось убрать пустую папку проекта", error.code);
+      }
+    }
+  }
+  return { load, save: (data) => commit(data, "save"), patch: (data) => commit(data, "patch"), remove };
 }
 module.exports = { createVault };

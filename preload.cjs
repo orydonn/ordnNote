@@ -3,6 +3,7 @@ contextBridge.exposeInMainWorld("ordn", {
   load: () => ipcRenderer.sendSync("notes:load"),
   save: (snapshot) => ipcRenderer.sendSync("notes:save", snapshot),
   patch: (changes) => ipcRenderer.sendSync("notes:patch", changes),
+  remove: (request) => ipcRenderer.invoke("notes:remove", request),
   reveal: () => ipcRenderer.invoke("notes:folder"),
   browse: (url) => ipcRenderer.invoke("notes:link", url),
   onCommand: (fn) => {

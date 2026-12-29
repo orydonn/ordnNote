@@ -50,6 +50,21 @@ function registerStorage() {
       return { ok: true };
     });
   }
+  ipcMain.handle("notes:remove", async (event, request) => {
+    if (!trusted(event) || !vault) return { error: "Нет доступа к заметкам" };
+    try {
+      await vault.remove(request, async (file) => {
+        try {
+          await shell.trashItem(file);
+        } catch (cause) {
+          throw new Error("Не удалось переместить в Корзину. Файлы остались на месте.", { cause });
+        }
+      });
+      return { ok: true };
+    } catch (error) {
+      return { error: error.message };
+    }
+  });
   ipcMain.handle("notes:folder", (e) => (trusted(e) ? revealNotes() : "Нет доступа"));
   ipcMain.handle("notes:link", (e, value) => {
     if (!trusted(e) || typeof value !== "string") return;

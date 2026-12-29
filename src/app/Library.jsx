@@ -15,6 +15,7 @@ import {
   FolderPlus,
   SquarePen,
   Star,
+  Trash2,
   X,
 } from "lucide-react";
 import { nameKey, title, validGroup } from "./model";
@@ -63,7 +64,7 @@ export function Welcome() {
 }
 
 export function NoteActions({ item, context = false }) {
-  const { open, star, duplicate, archive } = useDesk();
+  const { open, star, duplicate, archive, askRemoval } = useDesk();
   const { id } = item;
   return (
     <>
@@ -88,6 +89,10 @@ export function NoteActions({ item, context = false }) {
       <button className="row option" onClick={() => archive(id)}>
         <Archive size={16} />В архив
       </button>
+      <button className="row option danger" onClick={() => askRemoval({ id })}>
+        <Trash2 size={16} />
+        Удалить файл…
+      </button>
     </>
   );
 }
@@ -104,7 +109,7 @@ function CreateOptions({ group }) {
   ));
 }
 export function ContextPanel() {
-  const { dialog, open, lookup, showTool } = useDesk();
+  const { dialog, open, lookup, showTool, askRemoval } = useDesk();
   const panel = useRef();
   const { x, y, id, group } = dialog;
   const library = dialog.type === "library",
@@ -166,6 +171,10 @@ export function ContextPanel() {
             <FilePenLine size={16} />
             Переименовать папку…
           </button>
+          <button className="row option danger" onClick={() => askRemoval({ group })}>
+            <Trash2 size={16} />
+            Удалить проект…
+          </button>
         </>
       )}
     </section>
@@ -173,7 +182,7 @@ export function ContextPanel() {
 }
 
 export function LibraryList() {
-  const { prefs, dialog, lookup, hide, go, open, move } = useDesk();
+  const { prefs, dialog, lookup, hide, go, open, move, askRemoval } = useDesk();
   const archive = dialog.type === "archive";
   const label = archive ? "Архив" : "Переместить в папку";
   const current = !archive && lookup(dialog.id);
@@ -188,18 +197,26 @@ export function LibraryList() {
       <div className="results scroll">
         {archive
           ? prefs.archived.map(lookup).map((n) => (
-              <button
-                key={n.id}
-                className="row option"
-                aria-label={"Восстановить «" + title(n) + "»"}
-                onClick={() => go(n.id, { restore: true })}
-              >
-                <DocumentIcon kind={n.kind} size={16} />
-                <span className="clip">{title(n)}</span>
-                <span className="space" />
-                <small className="clip">{n.group}</small>
-                <ArchiveRestore size={16} />
-              </button>
+              <div className="row archived-file" key={n.id}>
+                <button
+                  className="row option"
+                  aria-label={"Восстановить «" + title(n) + "»"}
+                  onClick={() => go(n.id, { restore: true })}
+                >
+                  <DocumentIcon kind={n.kind} size={16} />
+                  <span className="clip">{title(n)}</span>
+                  <span className="space" />
+                  <small className="clip">{n.group}</small>
+                  <ArchiveRestore size={16} />
+                </button>
+                <Button
+                  cls="danger"
+                  icon={Trash2}
+                  size={16}
+                  name={"Удалить файл «" + title(n) + "»"}
+                  run={() => askRemoval({ id: n.id })}
+                />
+              </div>
             ))
           : prefs.groups.map((group) => (
               <button
@@ -226,6 +243,82 @@ export function LibraryList() {
           <FolderPlus size={16} />В новую папку…
         </button>
       )}
+    </section>
+  );
+}
+
+function fileCount(count) {
+  const form = new Intl.PluralRules("ru").select(count);
+  return count + " " + ({ one: "файл", few: "файла", many: "файлов" }[form] || "файлов");
+}
+
+export function RemoveDialog() {
+  const { dialog, hide, lookup, remove } = useDesk();
+  const { target, ids, archivedCount, busy, error } = dialog;
+  const [permanent, setPermanent] = useState(false);
+  const file = target.id && lookup(target.id);
+  const name = file ? title(file) : target.group;
+  const caption = file
+    ? file.group
+    : fileCount(ids.length) + (archivedCount ? ", из них " + archivedCount + " в архиве" : "");
+  const prompt = file ? "Удалить файл?" : "Удалить проект?";
+  return (
+    <section
+      className="popover removal"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="remove-title"
+      aria-describedby="remove-target remove-description"
+      aria-busy={!!busy}
+    >
+      <h2 className="row" id="remove-title">
+        <Trash2 size={19} />
+        {prompt}
+      </h2>
+      <div className="row remove-target" id="remove-target">
+        {file ? <DocumentIcon kind={file.kind} size={18} /> : <Folder size={18} />}
+        <div>
+          <strong>{name}</strong>
+          <small>{caption}</small>
+        </div>
+      </div>
+      <p id="remove-description">
+        {!window.ordn
+          ? "Изменения затронут только эту демоверсию."
+          : permanent
+            ? file
+              ? "Файл будет удалён с диска без возможности восстановления."
+              : "Проект и все его файлы будут удалены с диска без возможности восстановления."
+            : file
+              ? "Файл переместится в Корзину macOS."
+              : ids.length
+                ? "Проект и все его файлы переместятся в Корзину macOS."
+                : "Пустая папка переместится в Корзину macOS."}
+      </p>
+      {window.ordn && (
+        <label className="row permanent">
+          <input
+            type="checkbox"
+            checked={permanent}
+            disabled={busy}
+            onChange={(e) => setPermanent(e.target.checked)}
+          />
+          Удалить безвозвратно
+        </label>
+      )}
+      {error && (
+        <p className="danger" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row remove-actions">
+        <button type="button" autoFocus disabled={busy} onClick={hide}>
+          Отмена
+        </button>
+        <button type="button" className="remove-submit" disabled={busy} onClick={() => remove(permanent)}>
+          {busy ? "Удаление…" : permanent ? "Удалить навсегда" : "Удалить"}
+        </button>
+      </div>
     </section>
   );
 }

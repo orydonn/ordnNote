@@ -44,7 +44,7 @@ import { useWorkspace } from "./workspace";
 import { initialWorkspace, title, withoutTaskStatus } from "./model";
 import * as commands from "./commands";
 import { Desk, useDesk, Button, Brand, DocumentIcon, showMenu } from "./ui";
-import { ContextPanel, LibraryList, NameDialog, NoteActions, Welcome } from "./Library";
+import { ContextPanel, LibraryList, NameDialog, NoteActions, RemoveDialog, Welcome } from "./Library";
 import { dragType, migrateBoards, documentFields } from "./documents";
 import { loadDrawing } from "./canvas/Canvas";
 import { patchSince } from "./changes";
@@ -54,7 +54,13 @@ const preview = document.getElementById("root").classList.contains("preview");
 
 function context(e, open, fields) {
   e.preventDefault();
-  open({ type: "context", x: e.clientX, y: e.clientY, ...fields });
+  const anchor = e.type === "click" ? e.currentTarget.getBoundingClientRect() : null;
+  open({
+    type: "context",
+    x: anchor ? anchor.right + 5 : e.clientX,
+    y: anchor ? anchor.top : e.clientY,
+    ...fields,
+  });
 }
 function WindowTools() {
   const { open, toggleSide, prefs } = useDesk();
@@ -82,7 +88,8 @@ function WindowTools() {
 const timestamp = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
 const datestamp = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
 function NoteRow({ item, pinned, virtual }) {
-  const { go, note, open } = useDesk();
+  const { go, note, open, dialog } = useDesk();
+  const expanded = dialog?.type === "context" && dialog.id === item.id && dialog.pinned === pinned;
   const selected = note.id === item.id && !pinned;
   const anchor = useRef();
   useLayoutEffect(() => {
@@ -91,24 +98,35 @@ function NoteRow({ item, pinned, virtual }) {
   const when = new Date(item.updated);
   const today = new Date().toDateString() === when.toDateString();
   const time = today ? timestamp.format(when) : datestamp.format(when).replace(".", "");
+  const actions = (e) => context(e, open, { id: item.id, pinned });
   return (
-    <button
-      className="row note-row"
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        e.dataTransfer.setData(dragType, item.id);
-      }}
-      onContextMenu={(e) => context(e, open, { id: item.id })}
-      ref={anchor}
-      aria-current={selected ? "page" : undefined}
-      onClick={() => go(item.id)}
-      title={title(item)}
-    >
-      <DocumentIcon kind={item.kind} />
-      <span className="clip">{title(item)}</span>
-      <time>{time}</time>
-    </button>
+    <div className="note-entry" onContextMenu={actions}>
+      <button
+        className="row note-row"
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData(dragType, item.id);
+        }}
+        ref={anchor}
+        aria-current={selected ? "page" : undefined}
+        onClick={() => go(item.id)}
+        title={title(item)}
+      >
+        <DocumentIcon kind={item.kind} />
+        <span className="clip">{title(item)}</span>
+        <time>{time}</time>
+      </button>
+      <Button
+        icon={Ellipsis}
+        cls="entry-menu"
+        size={16}
+        name={"Действия с файлом «" + title(item) + "»"}
+        aria-haspopup="dialog"
+        aria-expanded={expanded}
+        run={actions}
+      />
+    </div>
   );
 }
 function NoteRows({ items, top, range, pinned = false }) {
@@ -123,7 +141,7 @@ function NoteRows({ items, top, range, pinned = false }) {
   );
 }
 function Group({ group, items, top, range }) {
-  const { prefs, prefsChange, open, move } = useDesk();
+  const { prefs, prefsChange, open, move, dialog } = useDesk();
   const [hover, setHover] = useState(false);
   const collapsed = prefs.folded.includes(group);
   const Icon = collapsed ? Folder : FolderOpen;
@@ -157,18 +175,20 @@ function Group({ group, items, top, range }) {
           <span className="clip">{group}</span>
         </button>
         <Button
-          icon={Ellipsis}
-          size={15}
-          cls="plus"
-          name={"Действия с папкой «" + group + "»"}
-          run={(e) => context(e, open, { group })}
-        />
-        <Button
           icon={Plus}
           size={15}
           cls="plus"
           name={"Создать в папке «" + group + "»"}
           run={(e) => showMenu(e, open, "new", group)}
+        />
+        <Button
+          icon={Ellipsis}
+          size={15}
+          cls="group-menu"
+          name={"Действия с папкой «" + group + "»"}
+          aria-haspopup="dialog"
+          aria-expanded={dialog?.type === "context" && dialog.group === group}
+          run={(e) => context(e, open, { group })}
         />
       </div>
       {!collapsed && (
@@ -706,6 +726,7 @@ function Overlay() {
       library: ContextPanel,
       find: Finder,
       archive: LibraryList,
+      remove: RemoveDialog,
       move: LibraryList,
     }[dialog.type] ?? NameDialog;
   return (
@@ -713,7 +734,7 @@ function Overlay() {
       ref={layer}
       tabIndex={-1}
       onKeyDown={navigate}
-      className={"overlay " + (menu ? "compact" : "")}
+      className={"overlay " + (menu ? "compact" : dialog.type === "remove" ? "confirm" : "")}
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) hide();
       }}
@@ -726,6 +747,9 @@ function App({ initial }) {
   const api = useWorkspace(initial);
   const cache = useRef(new Map());
   const { prefs, note, editor, change, visit, focusNew, dialog, error } = api;
+  useLayoutEffect(() => {
+    for (const id of cache.current.keys()) if (!api.lookup(id)) cache.current.delete(id);
+  }, [api.notes]);
   return (
     <Desk.Provider value={api}>
       <div
@@ -736,7 +760,7 @@ function App({ initial }) {
         <main className="pane">
           <Toolbar />
           {error && <div className="save-error">Не сохранено. {error}</div>}
-          {api.tool && <ToolBody key={api.tool} />}
+          {api.tool && <ToolBody key={api.tool === "graph" ? "graph-" + api.notes.length : api.tool} />}
           {note?.kind ? (
             !api.tool && <TypedDocument key={note.id} />
           ) : note ? (

@@ -21,6 +21,7 @@
   --dim: #8799b4;
   --accent: #8dbeff;
   --peach: #edaf85;
+  --danger: #ff9a9e;
   --line: #91bce71e;
   --sel: #254567;
   --hover: #a1c9ff10;
@@ -199,6 +200,53 @@
   border-radius: 6px;
   font-size: 13.6px;
   font-weight: 465;
+}
+.note-entry {
+  position: relative;
+  height: 32px;
+}
+.workbench .note-entry .entry-menu,
+.workbench .group-title .group-menu {
+  width: 25px;
+  height: 25px;
+  color: var(--dim);
+}
+.workbench .note-entry .entry-menu {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: 4px;
+  opacity: 0;
+  pointer-events: none;
+}
+.note-entry:is(:hover, :focus-within, :has([aria-current], [aria-expanded="true"])) time {
+  visibility: hidden;
+}
+.workbench .note-entry:is(:hover, :focus-within, :has([aria-current], [aria-expanded="true"])) .entry-menu {
+  opacity: 1;
+  pointer-events: auto;
+}
+.workbench .sidebar :is(.entry-menu, .group-menu):is(:hover, [aria-expanded="true"]) {
+  background: #b7d8ff1c;
+  color: var(--text);
+}
+.group-title .group-menu {
+  margin-right: 4px;
+}
+.workbench .sidebar .group-menu svg {
+  color: inherit;
+}
+.workbench .sidebar .note-row[aria-current] + .entry-menu {
+  color: #b9d7f7;
+}
+@media (hover: none) {
+  .workbench .note-entry .entry-menu {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .note-entry time {
+    visibility: hidden;
+  }
 }
 .note-row .clip {
   flex: 1;
@@ -495,6 +543,99 @@
   gap: 10px;
   color: var(--text);
   flex: none;
+}
+.archived-file .option {
+  flex: 1;
+}
+.workbench .popover .danger,
+.popover .danger svg {
+  color: var(--danger);
+}
+.workbench .popover button.danger:hover {
+  background: #ec64661a;
+}
+.overlay.confirm {
+  align-items: center;
+  padding: 24px;
+  background: #030a1373;
+}
+.popover.removal {
+  padding: 21px 22px 18px;
+  width: min(390px, 100%);
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.removal h2.row {
+  margin: 0 0 16px;
+  padding: 0;
+  font-size: 17px;
+  font-weight: 610;
+  color: var(--text);
+  gap: 9px;
+  height: auto;
+}
+.removal h2 svg {
+  color: var(--danger);
+}
+.remove-target {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  gap: 11px;
+  padding: 10px 12px;
+  color: var(--accent);
+}
+.remove-target strong {
+  color: var(--text);
+  font-weight: 550;
+  display: block;
+}
+.remove-target small {
+  color: var(--dim);
+  font-size: 12.5px;
+}
+.removal p {
+  margin: 14px 0 10px;
+  color: var(--sub);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.permanent {
+  gap: 8px;
+  font-size: 13px;
+  width: fit-content;
+  cursor: pointer;
+}
+.removal .permanent input {
+  flex: none;
+  appearance: auto;
+  margin: 0;
+  width: 15px;
+  height: 15px;
+  accent-color: var(--danger);
+  cursor: pointer;
+}
+.remove-actions {
+  justify-content: flex-end;
+  gap: 9px;
+  margin-top: 21px;
+}
+.workbench .remove-actions button {
+  padding: 7px 15px;
+  font-size: 13.5px;
+  font-weight: 545;
+  border-radius: 7px;
+  background: #344356;
+}
+.workbench .remove-actions button:enabled:hover {
+  background: #42556d;
+}
+.workbench .remove-actions .remove-submit {
+  background: #ff969a;
+  color: #34181c;
+}
+.workbench .remove-actions .remove-submit:enabled:hover {
+  background: #ffacaf;
 }
 .option svg {
   color: var(--sub);
