@@ -1,0 +1,214 @@
+.tube-x {
+  background: #e8e9df;
+  color: #1c2330;
+  --accent: var(--route);
+  --text: #1c2330;
+  --muted: #6b6d6f;
+  --fs: 17.5px;
+  --leading: 1.55;
+  --h2: 21px;
+}
+.tube-grid {
+  position: absolute;
+  inset: -180px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 103px, #fff9 104px 111px),
+    repeating-linear-gradient(0deg, transparent 0 60px, #fff9 61px 67px),
+    repeating-linear-gradient(55deg, transparent 0 313px, #fff7 314px 325px);
+  transform: rotate(-18deg);
+  opacity: 0.84;
+}
+.tube-x:after,
+.ticket-write:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain-art);
+  mix-blend-mode: multiply;
+  opacity: 0.1;
+}
+.tube-path,
+.tube-stops {
+  position: absolute;
+  inset: 0;
+}
+.tube-key {
+  position: absolute;
+  top: 31px;
+  left: 34px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  letter-spacing: -0.047em;
+  font-size: 28px;
+  font-weight: 730;
+}
+.tube-key > span {
+  display: grid;
+  place-items: center;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: #16222e;
+  color: #fff;
+}
+.tube-num {
+  position: absolute;
+  color: #fff;
+  font-size: 16px;
+  display: grid;
+  place-items: center;
+  height: 28px;
+  width: 28px;
+  font-weight: 750;
+  border-radius: 50%;
+}
+.tube-num.n1 {
+  top: 171px;
+  left: 14px;
+  background: #ee4727;
+}
+.tube-num.n2 {
+  top: 48px;
+  left: 476px;
+  background: #165bca;
+}
+.tube-num.n3 {
+  top: 611px;
+  left: 188px;
+  background: #168355;
+}
+.tube-stops button {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 32px;
+  height: 32px;
+}
+.tube-stops button i {
+  border-radius: 50%;
+  width: 19px;
+  height: 19px;
+  border: 4px solid var(--dot);
+  background: white;
+  transition: transform 0.23s;
+}
+.tube-stops button > span {
+  position: absolute;
+  font-size: 15px;
+  letter-spacing: -0.032em;
+  font-weight: 650;
+  max-width: 151px;
+  background: #eeeee5f2;
+  padding: 2px 6px;
+  border-radius: 5px;
+}
+.tube-stops button:hover i {
+  transform: scale(1.35);
+}
+.tube-stops button[aria-pressed="true"] {
+  z-index: 2;
+}
+.tube-stops button[aria-pressed="true"] i {
+  border: 6px solid white;
+  width: 27px;
+  height: 27px;
+  background: var(--dot);
+  box-shadow:
+    0 0 0 3px #142135,
+    0 0 0 13px #12203320;
+}
+.tube-stops button[aria-pressed="true"] span {
+  background: #142135;
+  color: white;
+  padding: 5px 10px;
+  transform: translateY(-2px);
+}
+.tube-ticket {
+  position: absolute;
+  top: 48px;
+  right: 34px;
+  width: 440px;
+  height: 588px;
+  filter: drop-shadow(1px 5px 5px #1f191011) drop-shadow(0 21px 24px #23201821);
+  display: flex;
+  flex-direction: column;
+}
+.tube-ticket header {
+  border-radius: 17px 17px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 21px 0 35px;
+  background: var(--route);
+  height: 73px;
+  color: white;
+  font-weight: 670;
+  font-size: 23px;
+  flex-shrink: 0;
+  letter-spacing: -0.04em;
+}
+.tube-ticket .lx-tools {
+  margin-left: auto;
+}
+.tube-ticket .ticket-write {
+  background: #fffef9;
+  flex: 1;
+  padding: 41px 37px 20px 46px;
+  mask-image:
+    radial-gradient(circle at 0% 100%, transparent 13px, black 13.7px),
+    radial-gradient(circle at 100% 100%, transparent 13px, black 13.7px);
+  mask-composite: intersect;
+}
+.tube-ticket .lx-title {
+  font-size: 43px;
+  letter-spacing: -0.06em;
+  font-weight: 750;
+}
+.tube-ticket footer {
+  padding: 0 27px 0 37px;
+  display: flex;
+  height: 86px;
+  background: #fffef9;
+  gap: 18px;
+  align-items: center;
+  position: relative;
+  border-radius: 0 0 17px 17px;
+  mask-image:
+    radial-gradient(circle at 0% 0%, transparent 13px, black 13.7px),
+    radial-gradient(circle at 100% 0%, transparent 13px, black 13.7px);
+  mask-composite: intersect;
+}
+.tube-ticket footer:before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 24px;
+  right: 24px;
+  border-top: 2px dashed #bbbcb7;
+}
+.ticket-number {
+  font-size: 21px;
+  font-weight: 680;
+  letter-spacing: -0.04em;
+}
+.ticket-code {
+  height: 30px;
+  flex: 1;
+  background: repeating-linear-gradient(
+    90deg,
+    #121b28 0 2px,
+    transparent 2px 4px,
+    #121b28 4px 8px,
+    transparent 8px 10px,
+    #121b28 10px 11px,
+    transparent 11px 16px,
+    #121b28 16px 21px,
+    transparent 21px 23px
+  );
+}
+.tube-ticket .lx-steps button {
+  border: 1px solid #20252a40;
+}

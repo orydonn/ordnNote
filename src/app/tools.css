@@ -1,0 +1,156 @@
+.tool-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--line);
+  padding: 8px 0;
+  gap: 2px 4px;
+}
+.workbench .tool-links button {
+  padding: 0 9px;
+  height: 32px;
+  gap: 8px;
+  border-radius: 6px;
+  font-size: 13.5px;
+  font-weight: 480;
+}
+.tool-links svg {
+  color: var(--dim);
+}
+.tool-links button:hover svg {
+  color: var(--accent);
+}
+.tool-links button[aria-pressed="true"] {
+  background: var(--sel);
+  color: #d5e9ff;
+}
+.tool-links button[aria-pressed="true"] svg {
+  color: var(--accent);
+}
+.workbench .bar.tool-bar {
+  padding-right: 12px;
+  gap: 8px;
+}
+.tool-bar .tool-name {
+  height: 100%;
+  padding: 0 16px;
+  font-weight: 565;
+  gap: 9px;
+}
+.tool-bar .tool-name svg,
+.workbench .math-trigger:hover {
+  color: var(--accent);
+}
+.workbench .tool-bar .tool-back {
+  padding: 0 8px 0 11px;
+  gap: 12px;
+  height: 29px;
+  border-radius: 7px;
+  max-width: 32%;
+  font-size: 13px;
+  color: var(--sub);
+  background: var(--hover);
+}
+.workbench .tool-bar .tool-back:hover {
+  background: #a1c9ff1a;
+  color: var(--text);
+}
+.tool-bar .saved,
+.tool-bar .demo-label {
+  font-size: 12px;
+  color: var(--dim);
+}
+.tool-bar .tool-back svg {
+  color: var(--dim);
+}
+.workbench .math-trigger {
+  color: var(--dim);
+}
+.workbench .math-menu {
+  width: 249px;
+  margin-top: 42px;
+}
+.workbench .note-surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.workbench .note-surface[hidden] {
+  display: none;
+}
+.workbench .pane {
+  position: relative;
+}
+@media (max-width: 920px) {
+  .workbench .tool-links button {
+    font-size: 13px;
+    gap: 7px;
+    padding: 0 7px;
+  }
+}
+.editor-host .md-plot {
+  background: #131e2b;
+  border: 1px solid var(--line);
+  overflow: hidden;
+  margin: 8px 6px;
+  border-radius: 12px;
+  user-select: none;
+  cursor: default;
+}
+.md-plot canvas {
+  cursor: text;
+  display: block;
+  width: 100%;
+  height: 220px;
+}
+.md-plot figcaption {
+  font:
+    475 12px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px 7px 14px;
+  border-top: 1px solid var(--line);
+  color: var(--sub);
+}
+.workbench .md-plot button {
+  padding: 4px 7px;
+  border-radius: 6px;
+  white-space: nowrap;
+  flex: none;
+}
+.md-plot-legend {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+  gap: 12px;
+  font: 13px/1.5 var(--mono);
+}
+.md-plot-legend span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.workbench .md-check.in-progress {
+  border-color: var(--peach);
+  background: linear-gradient(to right, #edaf85 0 46%, transparent 46%);
+}
+.math-menu .formula-hint {
+  font-size: 12px;
+  line-height: 1.75;
+  margin: 8px;
+  color: var(--dim);
+}
+.formula-hint kbd {
+  background: var(--hover);
+  color: var(--text);
+  padding: 0 6px;
+  border-radius: 4px;
+  font:
+    500 12px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+}

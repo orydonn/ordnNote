@@ -1,0 +1,48 @@
+{
+  "name": "ordnnote",
+  "productName": "ordnNote",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "main": "electron.cjs",
+  "scripts": {
+    "art": "node scripts/art.mjs",
+    "build": "node scripts/build-app.mjs",
+    "start": "npm run build && electron .",
+    "test": "npm run build && node --test scripts/*.test.mjs scripts/*.test.cjs && node scripts/check-app.mjs && node scripts/check-library.mjs && node scripts/check-tools.mjs",
+    "classic": "node scripts/build.mjs --classic && electron . --classic",
+    "test:classic": "node scripts/build.mjs --classic && node scripts/check.mjs",
+    "modern": "node scripts/build.mjs --modern && electron . --modern",
+    "test:modern": "node scripts/build.mjs --modern && node scripts/check-modern.mjs",
+    "lab": "node scripts/build.mjs --lab && electron . --lab",
+    "test:lab": "node scripts/build.mjs --lab && node scripts/check-lab.mjs",
+    "pack:mac": "npm run build && node scripts/package-mac.mjs",
+    "desktop": "node scripts/build.mjs --desktop && electron . --desktop",
+    "test:desktop": "node scripts/build.mjs --desktop && node scripts/check-desktop.mjs",
+    "test:bundle": "node scripts/check-app.mjs --bundle && node scripts/check-library.mjs --bundle && node scripts/check-tools.mjs --bundle",
+    "test:performance": "npm run build && node scripts/check-speed.mjs"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-markdown": "^6.5.3",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
+    "@fontsource-variable/caveat": "^6.0.1",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@fontsource-variable/lora": "^6.0.1",
+    "d3-force": "^3.0.0",
+    "katex": "^0.19.5",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6"
+  }
+}

@@ -1,0 +1,423 @@
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { exampleWorkspace, nameKey, title, titleEdit, withTitle } from "./model";
+import { createLinkResolver, wikiBase } from "./internalLinks";
+
+import { prepareIndex } from "./noteIndex";
+import { syntaxTree } from "@codemirror/language";
+import { isolateHistory } from "@codemirror/commands";
+import { patchSince, changedSpan } from "./changes";
+import { plotMarkdown } from "./plotBlock";
+
+const keyCommands = {
+  KeyK: "find",
+  KeyN: "new",
+  KeyS: "save",
+  KeyE: "source",
+  KeyW: "closeTab",
+  Backslash: "sidebar",
+  BracketLeft: "back",
+  BracketRight: "forward",
+};
+const startHistory = (id) => ({ stack: id ? [id] : [], pos: id ? 0 : -1 });
+const addGroup = (groups, group) => (groups.includes(group) ? groups : [...groups, group]);
+
+export function useWorkspace(initial, startTool = null) {
+  const [data, setData] = useState(initial);
+  useEffect(() => prepareIndex(initial.notes), [initial]);
+  const latest = useRef(initial),
+    pending = useRef(0);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(!!window.ordn);
+  const [dialog, open] = useState(null);
+  const [plotOrigin, setPlotOrigin] = useState(null);
+  const [tool, setTool] = useState(startTool);
+  const acknowledged = useRef(initial);
+  const [history, remember] = useState(() => startHistory(initial.prefs.activeId));
+  const frame = useRef(0);
+  const editor = useRef(),
+    focusNew = useRef(null);
+  const { prefs } = data;
+  // Archive membership lives in the index. Keep every Markdown file in the save snapshot.
+  const archived = useMemo(() => new Set(prefs.archived), [prefs.archived]);
+  const notes = useMemo(() => data.notes.filter((n) => !archived.has(n.id)), [data.notes, archived]);
+  // Reuse the lookup across visits, but build it only on a click, never while typing.
+  const resolveLink = useMemo(() => {
+    let resolve;
+    return (source, link) => {
+      resolve ??= createLinkResolver(notes);
+      return resolve(source, link);
+    };
+  }, [notes]);
+  const byId = useMemo(() => new Map(data.notes.map((n) => [n.id, n])), [data.notes]);
+  const lookup = (id) => byId.get(id);
+  const note = lookup(prefs.activeId);
+  function update({ notes = latest.current.notes, prefs }, typing = false) {
+    latest.current = { notes, prefs: prefs ? { ...latest.current.prefs, ...prefs } : latest.current.prefs };
+    // Keep the save snapshot current even between frames. CodeMirror updates
+    // immediately, but the sidebar and status only need one redraw per frame.
+    if (window.ordn) {
+      clearTimeout(pending.current);
+      pending.current = setTimeout(save, 400);
+    }
+    const render = () => {
+      frame.current = 0;
+      setData(latest.current);
+      if (window.ordn) setSaving(true);
+    };
+    if (!typing) {
+      cancelAnimationFrame(frame.current);
+      render();
+    } else if (!frame.current) frame.current = requestAnimationFrame(render);
+  }
+  function prefsChange(fields) {
+    update({ prefs: fields });
+  }
+  function save() {
+    clearTimeout(pending.current);
+    if (frame.current) {
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      setData(latest.current);
+    }
+    if (!window.ordn) return true;
+    try {
+      const current = latest.current;
+      const result = window.ordn.patch
+        ? window.ordn.patch(patchSince(acknowledged.current, current))
+        : window.ordn.save(current);
+      if (!result?.ok) throw new Error(result?.error || "Не удалось записать файл");
+      acknowledged.current = current;
+      setError("");
+      setSaving(false);
+      return true;
+    } catch (err) {
+      setError(err.message);
+      setSaving(false);
+      return false;
+    }
+  }
+  useEffect(() => {
+    if (!window.ordn) return;
+    setSaving(false);
+    const flush = (e) => {
+      if (latest.current !== acknowledged.current && !save()) {
+        e.preventDefault();
+        e.returnValue = false;
+      }
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => {
+      clearTimeout(pending.current);
+      cancelAnimationFrame(frame.current);
+      window.removeEventListener("beforeunload", flush);
+    };
+  }, []);
+  function examples() {
+    if (latest.current.notes.length) return;
+    const sample = exampleWorkspace();
+    remember(startHistory(sample.prefs.activeId));
+    update({
+      notes: sample.notes,
+      prefs: { ...sample.prefs, numbers: prefs.numbers, size: prefs.size, source: prefs.source },
+    });
+  }
+  function change(id, text) {
+    update(
+      { notes: latest.current.notes.map((n) => (n.id === id ? { ...n, text, updated: Date.now() } : n)) },
+      true,
+    );
+  }
+  function star(id) {
+    update({ notes: latest.current.notes.map((n) => (n.id === id ? { ...n, star: !n.star } : n)) });
+    open(null);
+  }
+  function go(id, options = {}) {
+    const next = options.notes ?? latest.current.notes;
+    const target = next.find((n) => n.id === id);
+    if (!target || (archived.has(id) && !options.restore)) return;
+    showTool(null);
+    if (options.pos !== undefined) remember({ ...history, pos: options.pos });
+    else if (id !== prefs.activeId)
+      remember({
+        stack: [...history.stack.slice(0, history.pos + 1), id].slice(-150),
+        pos: Math.min(history.pos + 1, 149),
+      });
+    const tabs = options.tabs ?? prefs.tabs;
+    update({
+      notes: next,
+      prefs: {
+        activeId: id,
+        tabs: tabs.includes(id) ? tabs : [...tabs, id],
+        folded: prefs.folded.filter((f) => f !== target.group),
+        groups: addGroup(prefs.groups, target.group),
+        archived: options.restore ? prefs.archived.filter((key) => key !== id) : prefs.archived,
+      },
+    });
+  }
+  function travel(dir) {
+    const pos = history.pos + dir;
+    go(history.stack[pos], { pos });
+  }
+  function closeTab(id) {
+    if (prefs.tabs.length <= 1) {
+      if (window.ordn) window.close();
+      return;
+    }
+    const tabs = prefs.tabs.filter((t) => t !== id);
+    if (id === prefs.activeId) go(tabs[prefs.tabs.indexOf(id)] ?? tabs.at(-1), { tabs });
+    else prefsChange({ tabs });
+  }
+  function insert(text, group, keepTool = false) {
+    const id = crypto.randomUUID();
+    const next = { id, group, text, star: false, updated: Date.now() };
+    const all = [next, ...latest.current.notes];
+    if (keepTool) {
+      const current = latest.current.prefs;
+      update({
+        notes: all,
+        prefs: {
+          groups: addGroup(current.groups, group),
+          activeId: current.activeId ?? id,
+          tabs: current.activeId ? current.tabs : [id],
+        },
+      });
+      if (!current.activeId) remember(startHistory(id));
+    } else {
+      focusNew.current = id;
+      go(id, { notes: all });
+    }
+    return id;
+  }
+  function create(name = "", group = note?.group ?? prefs.groups[0] ?? "Заметки") {
+    insert(name ? "# " + name + "\n\n" : "", group);
+  }
+  function duplicate(id) {
+    const current = latest.current.notes.find((n) => n.id === id);
+    const names = new Set(latest.current.notes.map((n) => nameKey(title(n))));
+    const base = title(current);
+    let name = base + " (копия)";
+    for (let i = 2; names.has(nameKey(name)); i++) name = base + " (копия " + i + ")";
+    insert(withTitle(current.text, name), current.group);
+  }
+  function rename(id, name) {
+    hide();
+    if (id !== prefs.activeId) {
+      const current = latest.current.notes.find((n) => n.id === id);
+      change(id, withTitle(current.text, name));
+      return;
+    }
+    // Update the live document through CodeMirror so the rename can be undone.
+    const view = editor.current;
+    const changes = titleEdit(view.state.doc.toString(), name);
+    view.dispatch({ changes, userEvent: "input.rename" });
+  }
+  function move(id, group) {
+    if (!notes.some((n) => n.id === id)) return;
+    update({
+      notes: latest.current.notes.map((n) => (n.id === id ? { ...n, group } : n)),
+      prefs: { groups: addGroup(prefs.groups, group), folded: prefs.folded.filter((f) => f !== group) },
+    });
+    hide();
+  }
+  function renameGroup(group, name) {
+    const replace = (f) => (f === group ? name : f);
+    update({
+      notes: latest.current.notes.map((n) => (n.group === group ? { ...n, group: name } : n)),
+      prefs: { groups: prefs.groups.map(replace), folded: prefs.folded.map(replace) },
+    });
+    hide();
+  }
+  function archive(id) {
+    const tabs = prefs.tabs.filter((t) => t !== id);
+    const wasActive = id === prefs.activeId;
+    const fallback =
+      tabs[prefs.tabs.indexOf(id)] ?? tabs.at(-1) ?? notes.find((n) => n.id !== id)?.id ?? null;
+    const activeId = wasActive ? fallback : prefs.activeId;
+    if (!tabs.length && activeId) tabs.push(activeId);
+    const before = history.stack.slice(0, history.pos).filter((t) => t !== id);
+    const after = history.stack.slice(history.pos + 1).filter((t) => t !== id);
+    if (before.at(-1) === activeId) before.pop();
+    if (after[0] === activeId) after.shift();
+    remember(activeId ? { stack: [...before, activeId, ...after], pos: before.length } : startHistory(null));
+    prefsChange({
+      archived: [id, ...prefs.archived],
+      activeId,
+      tabs,
+      folded: wasActive ? prefs.folded.filter((f) => f !== lookup(activeId)?.group) : prefs.folded,
+    });
+    hide();
+  }
+  function visit(link) {
+    const current = latest.current;
+    const { activeId } = current.prefs;
+    let source = lookup(activeId),
+      resolve = resolveLink;
+    // CodeMirror can have pending edits before the next animation frame.
+    if (current.notes !== data.notes) {
+      const visible = current.notes.filter((n) => !archived.has(n.id));
+      source = visible.find((n) => n.id === activeId);
+      resolve = createLinkResolver(visible);
+    }
+    if (!source || archived.has(source.id)) return false;
+    const found = resolve(source, link);
+    if (found === source) return false;
+    if (found) go(found.id);
+    else {
+      const target = link.kind === "wiki" && wikiBase(link.target);
+      if (!target) return false;
+      open({ type: "newLink", target });
+    }
+    return true;
+  }
+  function hide() {
+    open(null);
+    if (!tool) editor.current?.focus();
+  }
+  function command(run) {
+    hide();
+    if (editor.current) run(editor.current);
+  }
+  function showTool(name, origin = null) {
+    open(null);
+    setPlotOrigin(origin);
+    setTool(name);
+  }
+  function editNote(id, text) {
+    const view = editor.current;
+    if (id === latest.current.prefs.activeId && view) {
+      const before = view.state.doc.toString();
+      const next = text.replace(/\r\n?/g, "\n");
+      if (before !== next)
+        view.dispatch({
+          changes: changedSpan(before, next),
+          annotations: isolateHistory.of("full"),
+          userEvent: "input.task",
+        });
+    } else change(id, text);
+  }
+  function addNote(text) {
+    return insert(text, note?.group ?? prefs.groups[0] ?? "Заметки", true);
+  }
+  function openPlots(expressions, origin) {
+    if (expressions?.length)
+      prefsChange({ plots: { expressions: expressions.map((text) => ({ id: crypto.randomUUID(), text })) } });
+    showTool("plots", origin && { ...origin, id: note.id });
+  }
+  function insertPlot(expressions) {
+    const block = plotMarkdown(expressions);
+    const view = editor.current;
+    if (!view) return insert("# График функции\n\n" + block + "\n", prefs.groups[0] ?? "Заметки");
+    const { doc, selection } = view.state;
+    const replacing =
+      plotOrigin &&
+      plotOrigin.id === note.id &&
+      view.state.sliceDoc(plotOrigin.from, plotOrigin.to) === plotOrigin.raw;
+    let pos = selection.main.to;
+    for (let n = syntaxTree(view.state).resolveInner(pos, -1); n; n = n.parent) {
+      if (n.name === "BlockMath" || n.name === "FencedCode") pos = n.to;
+    }
+    const line = doc.lineAt(pos);
+    const from = replacing ? plotOrigin.from : line.to;
+    const to = replacing ? plotOrigin.to : line.to;
+    const text = replacing
+      ? block + (to === doc.length ? "\n" : "")
+      : (line.length ? "\n\n" : "") + block + "\n";
+    view.dispatch({
+      changes: { from, to, insert: text },
+      selection: { anchor: from + text.length + (replacing && to < doc.length ? 1 : 0) },
+      annotations: isolateHistory.of("full"),
+      userEvent: "input.graph",
+    });
+    showTool(null);
+    requestAnimationFrame(() => {
+      if (editor.current !== view) return;
+      view.focus();
+      view.dispatch({ scrollIntoView: true });
+    });
+  }
+  const toggleSource = () => {
+    setTool(null);
+    prefsChange({ source: !prefs.source });
+    hide();
+  };
+  const toggleSide = () => prefsChange({ sidebar: !prefs.sidebar });
+  const runCommand = useEffectEvent((name) => {
+    const actions = {
+      find: () => (dialog?.type === "find" ? hide() : open({ type: "find" })),
+      new: () => create(),
+      folder: () => open({ type: "folder" }),
+      save,
+      source: toggleSource,
+      closeTab: () => (tool ? showTool(null) : closeTab(prefs.activeId)),
+      sidebar: toggleSide,
+      back: () => travel(-1),
+      forward: () => travel(1),
+    };
+    actions[name]?.();
+  });
+  const press = useEffectEvent((e) => {
+    if (e.key === "Escape" && dialog) {
+      e.preventDefault();
+      hide();
+      return;
+    }
+    if ((!e.metaKey && !e.ctrlKey) || e.altKey || e.shiftKey) return;
+    if (/^Digit[1-5]$/.test(e.code)) {
+      e.preventDefault();
+      showTool([null, "graph", "canvas", "tasks", "plots"][Number(e.code.at(-1)) - 1]);
+      return;
+    }
+    const name = keyCommands[e.code];
+    if (name) {
+      e.preventDefault();
+      runCommand(name);
+    }
+  });
+  useEffect(() => {
+    const unsubscribe = window.ordn?.onCommand?.(runCommand);
+    window.addEventListener("keydown", press, true);
+    return () => {
+      unsubscribe?.();
+      window.removeEventListener("keydown", press, true);
+    };
+  }, []);
+  return {
+    tool,
+    showTool,
+    editNote,
+    addNote,
+    openPlots,
+    insertPlot,
+    plotOrigin,
+    notes,
+    prefs,
+    note,
+    lookup,
+    history,
+    travel,
+    go,
+    create,
+    star,
+    closeTab,
+    visit,
+    change,
+    editor,
+    focusNew,
+    command,
+    dialog,
+    open,
+    hide,
+    toggleSource,
+    toggleSide,
+    prefsChange,
+    save,
+    error,
+    saving,
+    examples,
+    move,
+    archive,
+    duplicate,
+    rename,
+    renameGroup,
+  };
+}

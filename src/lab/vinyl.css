@@ -1,0 +1,321 @@
+.lp-x {
+  background: radial-gradient(ellipse at 56% 24%, #f4f0e9, #ded9d1);
+  --text: #191713;
+  --muted: #4e372d;
+  --accent: #191713;
+  --tint: #fff2;
+  --hover: #0001;
+  --fs: 17.5px;
+  --h2: 20px;
+  --leading: 1.46;
+  color: var(--text);
+  isolation: isolate;
+}
+.lp-x:after,
+.sleeve:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain-art) repeat;
+  opacity: 0.12;
+  mix-blend-mode: multiply;
+}
+.lp-head {
+  position: absolute;
+  top: 14px;
+  left: 27px;
+  right: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  letter-spacing: -0.055em;
+  font-weight: 710;
+}
+.lp-head .lx-tools {
+  margin-left: auto;
+}
+.lp-stack {
+  position: absolute;
+  inset: 59px auto auto 80px;
+  width: 940px;
+  height: 549px;
+}
+.lp-disc {
+  width: 540px;
+  height: 540px;
+  border-radius: 50%;
+  position: absolute;
+  right: 0;
+  top: 5px;
+  background: repeating-radial-gradient(circle, #111 0, #111 1px, #2a2928 1.65px, #111 2.45px);
+  box-shadow:
+    inset 0 0 0 2px #090909,
+    inset 0 0 0 3px #64615f,
+    inset 0 0 0 7px #141414,
+    0 2px 4px #18161399,
+    3px 15px 25px #21191338;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: transform 0.6s cubic-bezier(0.17, 0.79, 0.25, 1);
+}
+.lp-disc:active {
+  cursor: grabbing;
+}
+.track-texture {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(
+      circle,
+      #16161600 0px,
+      transparent 42px,
+      #080808 43px,
+      #333 44px,
+      #111 45px,
+      transparent 47px
+    ),
+    conic-gradient(
+      from 25deg,
+      #1118,
+      #fff4 25deg,
+      #fff1 37deg,
+      #0007 60deg,
+      #0006 93deg,
+      #fff1 112deg,
+      #fff3 122deg,
+      #0007 140deg,
+      #0007 180deg,
+      #fff4 205deg,
+      #fff1 213deg,
+      #0006 238deg,
+      #0006 277deg,
+      #fff1 294deg,
+      #fff4 309deg,
+      #0007 326deg,
+      #1118
+    );
+}
+.lp-disc:hover .track-texture {
+  filter: brightness(1.22);
+}
+.lp-label {
+  position: absolute;
+  inset: 159px;
+  border-radius: 50%;
+  background: var(--label);
+  box-shadow:
+    0 0 0 12px #111,
+    0 0 0 13px #383838,
+    inset 0 0 0 2px #0001;
+  display: grid;
+  place-items: center;
+  transform: rotate(var(--deg));
+  transition:
+    transform 0.48s cubic-bezier(0.16, 0.76, 0.25, 1),
+    background 0.25s;
+}
+.lp-disc:active .lp-label {
+  transition: none;
+}
+.lp-label strong {
+  position: absolute;
+  top: 33px;
+  font-size: 53px;
+  line-height: 1;
+  font-weight: 860;
+  letter-spacing: -0.09em;
+}
+.lp-label svg {
+  width: 100%;
+  font: bold 10.27px Inter;
+  letter-spacing: 0.083em;
+  fill: currentColor;
+}
+.lp-label i {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: #ded9d1;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 2px 4px #0008,
+    0 0 0 31px #0000000a,
+    0 0 0 32px #0002;
+}
+.lp-label u,
+.lp-label small {
+  position: absolute;
+  top: 102px;
+  left: 30px;
+  font-weight: 890;
+  font-size: 14px;
+  letter-spacing: -0.08em;
+  text-decoration: none;
+}
+.lp-label small {
+  left: auto;
+  right: 26px;
+  font-size: 9px;
+  top: 105px;
+  letter-spacing: 0;
+}
+.lp-label:after {
+  content: "";
+  position: absolute;
+  bottom: 44px;
+  width: 91px;
+  height: 28px;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 5px);
+  border-radius: 50%;
+}
+.sleeve {
+  width: 550px;
+  height: 550px;
+  background: var(--sleeve);
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow:
+    inset 1px 1px 1px #fff4,
+    inset -2px 0 3px #0001,
+    2px 2px 2px #231d1677,
+    0 15px 23px -6px #2419124d,
+    19px 0 16px -16px #000a;
+  transition: background 0.22s;
+}
+.sleeve:after {
+  opacity: 0.22;
+}
+.sleeve header,
+.lp-bottom {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  left: 45px;
+  right: 40px;
+  height: 74px;
+  border-bottom: 2px solid #151310;
+}
+.sleeve header b {
+  font-size: 34px;
+  font-weight: 850;
+  letter-spacing: -0.09em;
+  margin-left: 12px;
+}
+.sleeve header span {
+  font-size: 19px;
+  letter-spacing: -0.05em;
+  font-weight: 730;
+  margin-left: auto;
+}
+.moirem {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+}
+.moirem i {
+  position: absolute;
+  width: 2.4px;
+  height: 43px;
+  background: #191713;
+}
+.lp-bottom {
+  top: auto;
+  bottom: 9px;
+  height: 53px;
+  font-size: 12px;
+  font-weight: 750;
+  border-top: 2px solid #191713;
+  border-bottom: 0;
+  gap: 22px;
+}
+.lp-bars {
+  height: 21px;
+  flex: 1;
+  background: repeating-linear-gradient(
+    90deg,
+    #191713 0 3px,
+    transparent 3px 6px,
+    #191713 6px 7px,
+    transparent 7px 10px,
+    #191713 10px 12px,
+    transparent 12px 14px
+  );
+}
+.lp-write {
+  position: absolute;
+  top: 92px;
+  bottom: 69px;
+  left: 0;
+  right: 0;
+  padding: 0 41px 24px 46px;
+  mask-image: linear-gradient(black 95%, transparent);
+}
+.lp-x .lx-title {
+  font-weight: 850;
+  font-size: 63px;
+  line-height: 1.21;
+  letter-spacing: -0.081em;
+  margin: 0 0 13px;
+}
+.lp-x .mb-blocks {
+  font-weight: 535;
+}
+.lp-x .mb-row[data-kind="heading"] {
+  margin-top: 0.65em;
+  font-weight: 730;
+}
+.lp-x .mb-check {
+  border-color: currentColor;
+  border-radius: 1px;
+}
+.lp-x .mb-check[aria-checked="true"] {
+  color: var(--sleeve);
+}
+.lp-x footer {
+  position: absolute;
+  bottom: 14px;
+  left: 183px;
+  right: 183px;
+  height: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.lp-x .switchside {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.grooves {
+  display: flex;
+  gap: 6px;
+}
+.grooves > button {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 100%;
+  font-weight: 620;
+  font-size: 13px;
+}
+.grooves button:hover {
+  background: #0001;
+}
+.grooves button[aria-pressed="true"] {
+  color: #fff;
+  background: #191713;
+}
+.lp-x .lx-steps button {
+  border: 1px solid #21171230;
+}

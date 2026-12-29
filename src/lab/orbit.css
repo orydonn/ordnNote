@@ -1,0 +1,237 @@
+.orbit-x {
+  --text: #e3e7f2;
+  --muted: #9ba5bd;
+  --accent: #ffca91;
+  --on-accent: #101629;
+  --tint: #cdd8ff11;
+  --panel: #151e33;
+  --border: #d4dfff29;
+  --hover: #cedfff19;
+  --sub: #bcc6dd;
+  --fs: 18px;
+  --h2: 22px;
+  --leading: 1.66;
+  width: 1100px;
+  height: 684px;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #080c1a;
+  color: var(--text);
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: -0.012em;
+  color-scheme: dark;
+}
+.orbit-x .orb-space {
+  position: absolute;
+  inset: 0;
+  background: var(--orbit-art) center / 100% 100% no-repeat;
+  pointer-events: none;
+  transition:
+    opacity 0.32s ease,
+    transform 0.45s ease,
+    filter 0.4s ease;
+}
+.orbit-x .orb-header {
+  position: absolute;
+  top: 23px;
+  left: 31px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.orbit-x .orb-brand,
+.orbit-x .orb-actions,
+.orbit-x .orb-turn {
+  display: flex;
+  align-items: center;
+}
+.orbit-x .orb-brand {
+  gap: 11px;
+  font-size: 17px;
+  font-weight: 550;
+  letter-spacing: -0.03em;
+}
+.orbit-x .orb-brand svg {
+  color: var(--accent);
+}
+.orbit-x .orb-actions {
+  color: #c3cae0;
+  gap: 6px;
+}
+.orbit-x .orb-actions button,
+.orbit-x .orb-turn button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: inherit;
+}
+.orbit-x .orb-actions button:hover,
+.orbit-x .orb-turn button:hover {
+  color: white;
+  background: var(--hover);
+}
+.orbit-x .orb-world {
+  position: absolute;
+  display: block;
+  transform: translate(-50%, -50%);
+  outline: none;
+  background: none;
+  border: 0;
+  border-radius: 50%;
+  color: #d5dcf2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.orbit-x .orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--orb-tone),
+    inset 0 0 9px color-mix(in srgb, var(--orb-tone) 20%, transparent),
+    0 0 13px color-mix(in srgb, var(--orb-tone) 30%, transparent);
+  opacity: 0;
+  transform: scale(0.94);
+  transition:
+    transform 0.32s,
+    opacity 0.26s;
+}
+.orbit-x .orb-world:is(:hover, :focus-visible, [aria-pressed="true"]) .orb-ring {
+  opacity: 0.88;
+  transform: scale(1);
+}
+.orbit-x .orb-saturn .orb-ring {
+  inset: -1px;
+  mask-image: conic-gradient(
+    black 36deg,
+    transparent 50deg 94deg,
+    black 106deg 212deg,
+    transparent 226deg 274deg,
+    black 290deg
+  );
+}
+.orbit-x .orb-caption {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 3px);
+  display: block;
+  border-radius: 7px;
+  max-width: 177px;
+  width: max-content;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-weight: 500;
+  font-size: 14px;
+  line-height: 1.46;
+  letter-spacing: -0.015em;
+  padding: 2px 6px;
+  text-shadow:
+    0 0 5px #03071b,
+    0 0 14px #050921,
+    0 2px 4px #030616;
+  transition:
+    color 0.25s,
+    background 0.25s;
+}
+.orbit-x .orb-world:is(:hover, :focus-visible, [aria-pressed="true"]) .orb-caption {
+  color: var(--orb-tone);
+  background: #101527e8;
+}
+.orbit-x .orb-world[aria-pressed="true"] .orb-caption {
+  font-weight: 600;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--orb-tone) 37%, transparent);
+  top: calc(100% + 8px);
+  padding: 4px 11px;
+}
+.orbit-x .orb-body {
+  position: absolute;
+  top: 96px;
+  bottom: 85px;
+  left: 565px;
+  right: 18px;
+  padding: 29px 35px 36px 48px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff26 transparent;
+  transition:
+    left 0.32s ease,
+    right 0.32s ease;
+}
+.orbit-x .orb-body .lx-title {
+  color: #fff;
+  font-size: 45px;
+  font-weight: 580;
+  letter-spacing: -0.058em;
+  line-height: 1.14;
+  text-wrap: balance;
+  margin: 0 0 25px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.orbit-x .orb-body .mb-row[data-kind="heading"] {
+  margin-top: 1.25em;
+  padding-bottom: 0.44em;
+  font-weight: 590;
+  color: #fff;
+}
+.orbit-x .orb-body .mb-check {
+  border-radius: 50%;
+}
+.orbit-x .orb-turn {
+  position: absolute;
+  bottom: 28px;
+  left: 606px;
+  gap: 9px;
+  color: #b0bbd4;
+  transition: left 0.32s ease;
+}
+.orbit-x .orb-numbers {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  user-select: none;
+  font-size: 14px;
+  font-weight: 450;
+  font-variant-numeric: tabular-nums;
+}
+.orbit-x .orb-numbers span {
+  opacity: 0.42;
+}
+.orbit-x .orb-numbers b {
+  font-weight: 550;
+  color: var(--accent);
+}
+.orbit-x.orb-focus .orb-space {
+  opacity: 0.22;
+  filter: blur(12px);
+  transform: translateX(-28%) scale(1.09);
+}
+.orbit-x.orb-focus .orb-body {
+  left: 177px;
+  right: 188px;
+}
+.orbit-x.orb-focus .orb-turn {
+  left: 218px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .orbit-x :is(.orb-space, .orb-body, .orb-turn, .orb-ring, .orb-caption) {
+    transition: none;
+  }
+}
+.orbit-x .orb-world:nth-child(4) .orb-caption {
+  max-width: 151px;
+  left: calc(50% - 13px);
+}
+.orbit-x .orb-world:nth-child(7) .orb-caption {
+  max-width: 155px;
+}
+.orbit-x {
+  -webkit-font-smoothing: antialiased;
+}

@@ -1,0 +1,318 @@
+.plots {
+  --plot-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --plot-actions: 176px;
+  --plot-value: 144px;
+  --plot-pad: 15px;
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  background: var(--bg);
+}
+.plots .plot-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #141e2b;
+}
+.plots canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  touch-action: none;
+  outline: none;
+}
+.plots canvas:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.plots canvas:active {
+  cursor: grabbing;
+}
+.plots .plot-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  border-left: 1px dashed #b6d2f16b;
+}
+.plots .plot-guide i {
+  position: absolute;
+  left: -0.5px;
+  transform: translate(-50%, -50%);
+  width: 9px;
+  height: 9px;
+  box-shadow: 0 0 0 2px #141e2b;
+  border-radius: 50%;
+}
+.plots .plot-tools {
+  position: absolute;
+  right: 15px;
+  top: 15px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid #a1c6fc24;
+  background: #1b2939f5;
+  box-shadow: 0 3px 12px #070d162e;
+}
+.plots .plot-tools .tool {
+  width: 31px;
+  height: 31px;
+}
+.plots .plot-tools .tool:last-child {
+  position: relative;
+  margin-top: 7px;
+}
+.plots .plot-tools .tool:last-child::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  inset-inline: 3px;
+  border-top: 1px solid var(--line);
+}
+.plots :is(.plot-probe, .plot-tools) .tool[aria-pressed="true"] {
+  color: var(--accent);
+}
+.plots .plot-bar,
+.plots .plot-formula {
+  display: flex;
+  align-items: center;
+  padding-inline: var(--plot-pad);
+  gap: 4px;
+  border-top: 1px solid var(--line);
+}
+.plots .plot-bar {
+  flex: none;
+  height: 50px;
+  background: #192534;
+  font-size: 13px;
+  font-weight: 505;
+}
+.plots .plot-bar > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 31px;
+  padding-inline: 9px;
+  color: var(--sub);
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.plots .plot-bar .plot-add {
+  color: var(--accent);
+  padding-left: 6px;
+}
+.plots .plot-bar .plot-insert {
+  margin-left: 12px;
+  width: var(--plot-actions);
+  background: var(--sel);
+  color: #c6e2ff;
+}
+.plots .plot-insert:enabled:hover {
+  background: #30577e;
+}
+.plots .plot-probe {
+  display: flex;
+  align-items: center;
+  width: var(--plot-value);
+  margin-left: auto;
+  gap: 2px;
+  border-radius: 6px;
+}
+.plots .plot-probe label,
+.plots .plot-expression {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  font: 430 14px/1.5 var(--plot-mono);
+  cursor: text;
+}
+.plots .plot-probe label {
+  gap: 5px;
+  padding-left: 7px;
+  font-size: 13px;
+}
+.plots input {
+  flex: 1;
+  height: 29px;
+  min-width: 0;
+  user-select: text;
+  caret-color: var(--accent);
+}
+.plots input:focus-visible {
+  outline: none;
+}
+.plots input::placeholder,
+.plots .plot-formula .tool,
+.plots .plot-probe .tool,
+.plots label > span {
+  color: var(--dim);
+}
+.plots .plot-probe:hover,
+.plots .plot-expression:hover {
+  background: var(--hover);
+}
+.plots .plot-probe:focus-within,
+.plots .plot-expression:focus-within {
+  box-shadow: inset 0 0 0 1px #8dbeff99;
+  background: #11192366;
+}
+.plots input[aria-invalid="true"] {
+  color: #ffb5a0;
+}
+.plots .plot-lines {
+  flex: none;
+  max-height: 38%;
+}
+.plots .plot-formula {
+  min-height: 44px;
+  padding-block: 5px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.plots .plot-expression {
+  border-radius: 6px;
+  height: 32px;
+  margin-right: 12px;
+  padding-inline: 7px;
+  font-size: 15px;
+  white-space: nowrap;
+}
+.plots .plot-swatch {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 30px;
+  border-radius: 6px;
+}
+.plots .plot-swatch i {
+  width: 12px;
+  height: 12px;
+  background: var(--curve);
+  border-radius: 50%;
+}
+.plots .plot-formula output {
+  color: var(--curve);
+  flex: none;
+  font: 490 14px/1.5 var(--plot-mono);
+  width: var(--plot-value);
+  margin-right: calc(var(--plot-actions) - 52px);
+  text-align: center;
+  user-select: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plots .plot-formula[data-visible="false"] :is(.plot-swatch i, .plot-expression, output) {
+  opacity: 0.53;
+}
+.plots .plot-formula[data-visible="false"] .plot-expression:focus-within {
+  opacity: 1;
+}
+.plots .plot-error {
+  width: 100%;
+  padding: 0 0 2px 44px;
+  color: #ffb5a0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.plots .plot-picker {
+  inset: auto;
+  left: anchor(left);
+  bottom: anchor(top);
+  margin: 0 0 7px;
+  border: 1px solid #a1c6fc28;
+  padding: 6px;
+  border-radius: 12px;
+  color: var(--text);
+  background: #1c2939;
+  box-shadow: 0 8px 32px #04091459;
+}
+.plots .plot-picker:popover-open {
+  display: grid;
+}
+.plots .plot-swatch-options {
+  padding: 12px;
+  grid-template-columns: repeat(4, 24px);
+  gap: 10px;
+}
+.plots .plot-swatch-options button {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: #111923;
+  border-radius: 50%;
+}
+.plots .plot-swatch-options button:is(:hover, :focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.plots .plot-examples-options {
+  grid-template-columns: repeat(2, 1fr);
+  font: 430 13px/1.5 var(--plot-mono);
+  max-height: 52cqh;
+  overflow: auto;
+}
+.plots .plot-examples-options button {
+  border-radius: 6px;
+  padding: 7px 12px;
+}
+.plots .plot-examples-options button:hover {
+  background: var(--sel);
+}
+@container (width < 660px) {
+  .plots .plot-bar,
+  .plots .plot-formula {
+    --plot-pad: 8px;
+    --plot-actions: 100px;
+    --plot-value: 128px;
+  }
+  .plots .plot-insert span span {
+    display: none;
+  }
+  .plots .plot-expression {
+    font-size: 14px;
+    margin-right: 0;
+  }
+  .plots .plot-tools {
+    right: 10px;
+    top: 10px;
+  }
+}
+@container (width < 475px) {
+  .plots .plot-bar .plot-insert {
+    width: 35px;
+    margin-left: 8px;
+  }
+  .plots .plot-insert span {
+    display: none;
+  }
+}
+@container (height < 570px) {
+  .plots .plot-tools {
+    display: flex;
+  }
+  .plots .plot-tools .tool:last-child {
+    margin: 0 0 0 7px;
+  }
+  .plots .plot-tools .tool:last-child::before {
+    inset: 3px auto 3px -4px;
+    border-left: 1px solid var(--line);
+  }
+  .plots .plot-bar {
+    height: 43px;
+  }
+  .plots .plot-formula {
+    min-height: 37px;
+    padding-block: 2px;
+  }
+}

@@ -1,0 +1,206 @@
+.mb-blocks {
+  font-size: var(--fs, 17px);
+  line-height: var(--leading, 1.58);
+  color: var(--text);
+  --mb-gap: 0.16em;
+}
+.mb-blocks.mb-compact {
+  font-size: min(var(--fs, 17px), 16px);
+  --mb-gap: 0.1em;
+}
+.mb-row {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  gap: 0.64em;
+  padding: var(--mb-gap) 0;
+}
+.mb-row[data-kind="heading"] {
+  margin-top: 0.85em;
+  padding-bottom: 0.29em;
+  line-height: 1.3;
+  font-size: var(--h2, 23px);
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.mb-compact .mb-row[data-kind="heading"] {
+  font-size: min(var(--h2, 23px), 20px);
+  margin-top: 0.68em;
+}
+.mb-row[data-kind="heading"]:first-child {
+  margin-top: 0;
+}
+.mb-row[data-kind="callout"] {
+  margin: 0.85em 0;
+  padding: 0.8em 0.95em;
+  border-radius: 9px;
+  background: var(--tint);
+  gap: 0.65em;
+}
+.mb-row[data-kind="callout"]:first-child {
+  margin-top: 0;
+}
+.mb-compact .mb-row[data-kind="callout"] {
+  padding: 0.6em 0.8em;
+}
+.mb-light {
+  color: var(--accent);
+  margin-top: calc(0.5lh - 9.5px);
+  flex: none;
+}
+.mb-text {
+  min-width: 0;
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 1lh;
+  outline: none;
+  caret-color: var(--accent);
+}
+.mb-text[contenteditable] {
+  cursor: text;
+}
+.mb-text:empty::before {
+  color: var(--muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+.mb-row .mb-check {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  margin-top: calc(0.5lh - 0.5em);
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--muted);
+  border-radius: 4px;
+  padding: 0;
+  line-height: inherit;
+  font-size: inherit;
+}
+.mb-check:hover {
+  border-color: var(--accent);
+}
+.mb-row .mb-check[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.mb-check[aria-checked="true"] .lucide {
+  stroke-width: 3;
+}
+.mb-check[aria-checked="true"] + .mb-text {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.mb-dot {
+  width: 0.32em;
+  height: 0.32em;
+  margin: calc(0.5lh - 0.16em) 0.27em 0 0.22em;
+  flex: none;
+  background: currentColor;
+  border-radius: 50%;
+}
+.mb-tools {
+  position: absolute;
+  right: 100%;
+  top: calc(var(--mb-gap) + 0.5lh - 11px);
+  display: flex;
+  align-items: center;
+  padding-right: 4px;
+  opacity: 0;
+  color: var(--muted);
+}
+.mb-row[data-kind="callout"] .mb-tools {
+  top: calc(0.8em + 0.5lh - 11px);
+}
+.mb-row:hover .mb-tools,
+.mb-open .mb-tools,
+.mb-row:focus-within .mb-tools {
+  opacity: 1;
+}
+.mb-tools button {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 22px;
+  border-radius: 4px;
+}
+.mb-tools button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.mb-grip {
+  touch-action: none;
+  cursor: grab;
+}
+.mb-grip:active {
+  cursor: grabbing;
+}
+.mb-moving .mb-text {
+  opacity: 0.4;
+}
+.mb-row[data-drop]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  z-index: 1;
+}
+.mb-row[data-drop="before"]::after {
+  top: -1px;
+}
+.mb-row[data-drop="after"]::after {
+  bottom: -1px;
+}
+.mb-open {
+  z-index: 15;
+}
+.mb-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  width: 206px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 12px;
+  padding: 5px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  color: var(--text);
+  box-shadow:
+    0 12px 35px #0f172a20,
+    0 2px 6px #0509120d;
+  font:
+    500 14px/1.3 system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+  user-select: none;
+}
+.mb-menu.mb-above {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.mb-menu button {
+  height: 35px;
+  border-radius: 7px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  gap: 10px;
+}
+.mb-menu button svg:first-child {
+  color: var(--sub);
+}
+.mb-menu button svg + svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.mb-menu .mb-selected {
+  background: var(--hover);
+}

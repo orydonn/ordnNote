@@ -1,0 +1,225 @@
+.window.lab {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 1100px;
+  height: 684px;
+  transform-origin: top left;
+  overflow: hidden;
+  font:
+    450 16px/1.48 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: #202023;
+  color-scheme: light;
+  isolation: isolate;
+  text-align: left;
+  background: #e8e7e2;
+  --text: #202023;
+  --sub: #595959;
+  --muted: #666;
+  --accent: #242222;
+  --on-accent: white;
+  --tint: #8882;
+  --panel: white;
+  --hover: #8882;
+  --border: #8884;
+  --leading: 1.55;
+  --h2: 22px;
+  --fs: 17px;
+}
+.lab :where(h1, h2, h3, h4, p, figure, blockquote) {
+  padding: 0;
+  margin: 0;
+}
+.lab :where(button) {
+  transition:
+    background-color 0.18s,
+    color 0.18s;
+  user-select: none;
+}
+.lab > div:first-child {
+  position: relative;
+  width: 1100px;
+  height: 684px;
+  overflow: hidden;
+}
+.lab button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.lab svg {
+  flex-shrink: 0;
+}
+.lab [contenteditable] {
+  cursor: text;
+}
+.lab .lx-title {
+  outline: none;
+  overflow-wrap: anywhere;
+  line-height: 1.08;
+  letter-spacing: -0.054em;
+  font-size: 43px;
+  font-weight: 690;
+  margin: 0 0 23px;
+}
+.window.lab .lx-editor h1.lx-title.is-long {
+  font-size: 32px;
+  line-height: 1.3;
+  letter-spacing: -0.04em;
+  margin-bottom: 16px;
+}
+.lab .lx-title:empty:before {
+  content: "Без названия";
+  opacity: 0.6;
+  pointer-events: none;
+}
+.lab .lx-editor {
+  overflow-wrap: anywhere;
+}
+.lx-tools,
+.lx-steps {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.lx-tools button,
+.lx-steps button {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 99px;
+  background: transparent;
+  color: inherit;
+}
+.lx-tools button:hover,
+.lx-steps button:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.lx-scroll {
+  overflow: auto;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+.lx-scroll::-webkit-scrollbar {
+  display: none;
+}
+.lx-clip {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lab .lx-shade {
+  position: absolute;
+  inset: 0;
+  z-index: 500;
+  display: grid;
+  place-items: start center;
+  padding-top: 77px;
+  background: #100e184f;
+}
+.lx-dialog {
+  border-radius: 18px;
+  width: 552px;
+  box-shadow:
+    0 20px 70px #0003,
+    0 1px 5px #0001;
+  overflow: hidden;
+  background: #fff;
+  color: #222;
+  font:
+    15px Inter,
+    system-ui;
+  letter-spacing: -0.02em;
+}
+.lx-query,
+.lx-new,
+.lx-dialog .lx-scroll button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+  width: 100%;
+  text-align: left;
+}
+.lx-query {
+  height: 61px;
+  border-bottom: 1px solid #0002;
+}
+.lx-query input {
+  outline: none;
+  font-size: 16px;
+  flex: 1;
+}
+.lx-dialog .lx-scroll {
+  max-height: 390px;
+  padding: 8px;
+}
+.lx-dialog .lx-scroll button {
+  border-radius: 9px;
+  height: 61px;
+}
+.lx-dialog .lx-scroll .is-current,
+.lx-new:hover {
+  background: #f1f1f3;
+}
+.lx-dialog button > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.lx-dialog button b,
+.lx-dialog button > span > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lx-dialog .lx-scroll button > span > span,
+.lx-dialog small {
+  font-size: 13px;
+  color: #68666f;
+}
+.lx-new {
+  border-top: 1px solid #0002;
+  font-weight: 540;
+}
+.edition3 .stretch {
+  flex: 1;
+}
+.edition3 [role="button"] {
+  cursor: pointer;
+}
+.edition3 .bar .name > span {
+  color: var(--quiet);
+  font-size: 14px;
+}
+.edition3 .preview:focus-visible,
+.edition3 .strip > [role="button"]:focus-visible {
+  outline: 2px solid var(--ring, #668ecd);
+  outline-offset: 3px;
+}
+.edition3 .detail {
+  padding-top: 2px;
+}
+@media (max-width: 500px) {
+  .edition3 .bar .name > span {
+    display: none;
+  }
+  .edition3 .bar {
+    gap: 2px;
+  }
+  .edition3 .bar .name {
+    font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

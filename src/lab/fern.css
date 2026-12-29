@@ -1,0 +1,157 @@
+.fern-x {
+  --text: #faf9ef;
+  --accent: #faf9ef;
+  --on-accent: #103981;
+  --muted: #c2d5ee;
+  --sub: #cfdbf0;
+  --tint: #d7e3f618;
+  --panel: #163f87;
+  --hover: #dfeafa1f;
+  --border: #d1e0f368;
+  --fs: 19.5px;
+  --leading: 1.75;
+  --h2: 24px;
+  position: relative;
+  width: 1100px;
+  height: 684px;
+  overflow: hidden;
+  color: var(--text);
+  background: #0b347b var(--fern-art) center / 100% 100% no-repeat;
+  font:
+    440 17px/1.53 Lora,
+    serif;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+}
+.fern-x .fern-brand,
+.fern-x .fern-head,
+.fern-x .fern-base {
+  display: flex;
+  align-items: center;
+}
+.fern-x .fern-brand {
+  gap: 10px;
+  font-size: 19px;
+  letter-spacing: -0.03em;
+}
+.fern-x .fern-head,
+.fern-x .fern-base {
+  position: absolute;
+  left: 79px;
+  width: 459px;
+  justify-content: space-between;
+}
+.fern-x .fern-head {
+  top: 40px;
+  padding-bottom: 21px;
+  border-bottom: 1px solid var(--border);
+}
+.fern-x .fern-brand svg {
+  margin-left: -4px;
+}
+.fern-x .fern-base {
+  bottom: 37px;
+  padding-top: 21px;
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+  letter-spacing: -0.008em;
+}
+.fern-x :is(.lx-tools, .lx-steps) {
+  margin-right: -6px;
+}
+.fern-x .fern-body {
+  position: absolute;
+  top: 110px;
+  bottom: 108px;
+  left: 24px;
+  width: 537px;
+  padding: 31px 20px 28px 55px;
+}
+.fern-x .fern-body .lx-title {
+  font:
+    500 55px/1.29 Lora,
+    serif;
+  letter-spacing: -0.049em;
+  margin-bottom: 18px;
+  text-wrap: balance;
+}
+.fern-x .mb-row[data-kind="heading"] {
+  margin-top: 1.25em;
+  font-weight: 550;
+  padding-bottom: 0.42em;
+  letter-spacing: -0.023em;
+}
+.fern-x .mb-row[data-kind="task"] {
+  font-size: 17.5px;
+  --mb-gap: 0.21em;
+}
+.fern-x .mb-check {
+  border-radius: 3px;
+}
+.fern-x .mb-check[aria-checked="true"] + .mb-text {
+  text-decoration-color: #cddced88;
+}
+.fern-x .fern-dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  font-size: 15px;
+  cursor: pointer;
+}
+.fern-x .fern-tag {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1.5px solid #fcf8df;
+  border-radius: 50%;
+  background: #093378;
+  color: #faf8e9;
+  box-shadow: 0 2px 6px #04184244;
+  transition:
+    transform 0.28s,
+    color 0.2s,
+    background 0.22s;
+  font-weight: 560;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.fern-x .fern-dot:is(:hover, :focus-visible, [aria-pressed="true"]) .fern-tag {
+  color: #0e3372;
+  background: #fffce6;
+  transform: scale(1.13);
+}
+.fern-x .fern-dot[aria-pressed="true"] .fern-tag {
+  box-shadow:
+    0 0 0 3px #093378,
+    0 0 0 4px #fcf8dfe6,
+    0 4px 9px #0f2c5e;
+}
+.fern-x .fern-name {
+  position: absolute;
+  right: calc(100% + 9px);
+  opacity: 0;
+  width: max-content;
+  max-width: 192px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fbfae8;
+  color: #093378;
+  padding: 5px 12px;
+  pointer-events: none;
+  transform: translateX(7px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+  box-shadow: 0 2px 9px #153d77ad;
+  font-size: 15px;
+}
+.fern-x .fern-dot:is(:hover, :focus-visible) .fern-name {
+  opacity: 1;
+  transform: translateX(0);
+}

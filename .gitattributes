@@ -1,0 +1,2 @@
+# The self-contained HTML demos include minified JS and original license notices.
+design/*.html linguist-generated=true -diff -whitespace
