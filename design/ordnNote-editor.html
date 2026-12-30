@@ -3356,6 +3356,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
   display: flex;
   user-select: none;
   --sidebar: clamp(236px, 22%, 277px);
+  --pane-bottom: 9px;
 }
 .workbench :where(button, input, kbd):not(:where(.sketch-host *)),
 .load-error button {
@@ -3616,11 +3617,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .note-row[aria-current="page"] time {
   color: #a7c7ea;
 }
-.workbench .user {
+.workbench .user,
+.workbench .status {
+  height: 34px;
   flex-shrink: 0;
-  gap: 9px;
   border-top: 1px solid var(--line);
-  padding: 10px 3px 11px 6px;
+}
+.workbench .user {
+  gap: 9px;
+  margin-bottom: var(--pane-bottom);
+  padding: 0 3px 0 6px;
   font-size: 13.5px;
 }
 .user span:first-child {
@@ -3636,7 +3642,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .workbench .pane {
   flex: 1;
   background: var(--bg);
-  margin: 8px 9px 9px 0;
+  margin: 8px 9px var(--pane-bottom) 0;
   overflow: hidden;
   border-radius: 12px;
   box-shadow:
@@ -3744,11 +3750,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .workbench .status {
   color: var(--dim);
   gap: 18px;
-  height: 34px;
-  border-top: 1px solid var(--line);
   padding: 0 16px;
   font-size: 12px;
-  flex-shrink: 0;
 }
 .workbench .status > .row {
   gap: 6px;

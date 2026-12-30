@@ -89,6 +89,10 @@ const read = async (n) => readFile(path.join(folder, n + ".md"), "utf8");
 try {
   await launch(true);
   await saved();
+  const profile = await page.locator(".sidebar .user").boundingBox();
+  const status = await page.locator("footer.status").boundingBox();
+  assert.equal(profile.y, status.y, "Sidebar and editor footer dividers must align");
+  assert.equal(profile.height, status.height, "Sidebar and editor footers must have equal heights");
   await shot("app-live");
   const main = await read("Домашняя студия");
   assert.ok(main.startsWith("# Домашняя студия"));
