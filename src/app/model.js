@@ -2,7 +2,7 @@ import { seed, folders } from "../desktop/data.js";
 export const defaults = {
   source: false,
   numbers: true,
-  size: 16,
+  size: 17,
   sidebar: true,
   folded: [],
   groups: [],

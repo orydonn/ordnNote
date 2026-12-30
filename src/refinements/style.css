@@ -328,7 +328,7 @@
   }
 }
 
-/* Fixed specimen, using the existing Mac shell and Markdown styles. */
+/* Keep the 0.6.1 comparison independent of the live editor's new defaults. */
 .lab-demo .scene > .workbench {
   width: 1080px;
   height: 758px;
@@ -388,6 +388,9 @@
   position: relative;
   height: 100%;
   font-size: var(--fs);
+  font-family: var(--mono);
+  font-weight: 410;
+  letter-spacing: -0.02em;
 }
 .scene .cm-content {
   width: 705px;
@@ -416,11 +419,15 @@
   --first: 39.66px;
   --pad: 4px;
   font-size: 29.6px;
+  font-weight: 650;
+  letter-spacing: -0.048em;
   line-height: var(--first);
 }
 .scene .cm-line.md-h2 {
   --first: 29.44px;
   font-size: 20.16px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
   line-height: var(--first);
 }
 .scene .cm-line.md-list {
@@ -431,6 +438,20 @@
   --pad: 5px;
   font-size: 15px;
   line-height: var(--first);
+  padding-bottom: 8px;
+  font-weight: inherit;
+  letter-spacing: inherit;
+}
+.scene .cm-line.md-meta:after {
+  float: none;
+  padding: 0;
+  background: none;
+}
+.scene .md-meta .md-tag {
+  background: none;
+  padding: 0;
+  margin: 0;
+  font-size: 0.92em;
 }
 .scene .md-meta .phase,
 .scene .md-meta .modified {
@@ -466,6 +487,23 @@
   --pad: 6px;
   line-height: var(--first);
   font-size: 14px;
+  font-weight: inherit;
+  padding-bottom: 21px;
+}
+.scene .md-links:before {
+  content: "↗";
+  display: inline;
+  color: var(--dim);
+  font-size: 16px;
+  vertical-align: baseline;
+  background: none;
+}
+.scene .md-links .md-wiki {
+  color: #bbd1ea;
+  background: #1a293a;
+  border-radius: 5px;
+  padding: 3px 7px;
+  box-shadow: 0 0 0 1px #91bce72e;
 }
 .scene .related + .related {
   margin-left: 15px;
@@ -485,6 +523,19 @@
 }
 .scene .md-list .md-check {
   vertical-align: -0.08em;
+  width: 1em;
+  height: 1em;
+  border-radius: 4px;
+  border-width: 1.5px;
+}
+.scene .md-list .md-check[aria-checked="false"] {
+  box-shadow: inset 0 0 0 0.45px var(--dim);
+}
+.scene .md-list .md-check.in-progress {
+  background: linear-gradient(to right, #edaf85 0 46%, transparent 46%);
+}
+.scene .md-done {
+  text-decoration-color: #758aa5;
 }
 .scene .md-quote {
   padding-left: 22px;
@@ -677,7 +728,7 @@
   background: conic-gradient(var(--mint) 33.333%, var(--line) 0%);
   mask: radial-gradient(closest-side, transparent 60%, #000 65%);
 }
-.scene .opt-5 .md-check {
+.scene .opt-5 .md-list .md-check {
   border-radius: 100%;
   border-width: 1.55px;
   box-shadow: none;
@@ -685,7 +736,7 @@
   height: 1.07em;
   vertical-align: -0.14em;
 }
-.opt-5 .md-check.in-progress {
+.scene .opt-5 .md-check.in-progress {
   background: radial-gradient(circle, var(--peach) 0 39%, transparent 42%);
   border-color: var(--peach);
 }

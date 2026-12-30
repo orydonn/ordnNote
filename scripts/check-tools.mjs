@@ -151,6 +151,7 @@ try {
   await shot("board");
   await button("К заметкам").click();
   await find(".md-check.in-progress").waitFor();
+  assert.equal(await find(".md-list .working").first().textContent(), "В работе");
   assert.ok(!(await find(".cm-content").innerText()).includes("ordn:doing"));
   await tool("tasks");
   await button("Таблица").click();

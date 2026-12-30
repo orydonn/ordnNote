@@ -129,7 +129,7 @@ async function checkEditing(app) {
         contents.sendInputEvent({ type, keyCode, modifiers: ["meta"] });
     }, keyCode);
   await nativeKey("W");
-  await page.getByRole("tab", { name: "Проект.md" }).waitFor({ state: "detached" });
+  await page.getByRole("tab", { name: /Проект$/ }).waitFor({ state: "detached" });
   assert.equal(await page.getByRole("tab").count(), 1);
   await nativeKey("N");
   await page.locator(".cm-placeholder").waitFor();

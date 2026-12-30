@@ -123,7 +123,7 @@ async function confirm() {
 async function checkActive(name, tabs) {
   await page.locator(`.project .note-row[title="${name}"][aria-current="page"]`).waitFor();
   assert.equal(await page.locator(".tabs [role=tab]").count(), tabs.length);
-  assert.equal(await page.locator('.tabs [aria-selected="true"]').getAttribute("title"), name + ".md");
+  assert.equal(await page.locator('.tabs [aria-selected="true"]').getAttribute("title"), name);
   const { prefs, notes: entries } = await index();
   assert.deepEqual(prefs.tabs, tabs);
   assert.equal(entries.find((n) => n.id === prefs.activeId)?.file, name + ".md");

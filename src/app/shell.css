@@ -217,15 +217,9 @@
   top: 50%;
   transform: translateY(-50%);
   right: 4px;
-  opacity: 0;
-  pointer-events: none;
 }
-.note-entry:is(:hover, :focus-within, :has([aria-current], [aria-expanded="true"])) time {
+.note-entry:is(:hover, :focus-within, :has([aria-expanded="true"])) time {
   visibility: hidden;
-}
-.workbench .note-entry:is(:hover, :focus-within, :has([aria-current], [aria-expanded="true"])) .entry-menu {
-  opacity: 1;
-  pointer-events: auto;
 }
 .workbench .sidebar :is(.entry-menu, .group-menu):is(:hover, [aria-expanded="true"]) {
   background: #b7d8ff1c;
@@ -241,10 +235,6 @@
   color: #b9d7f7;
 }
 @media (hover: none) {
-  .workbench .note-entry .entry-menu {
-    opacity: 1;
-    pointer-events: auto;
-  }
   .note-entry time {
     visibility: hidden;
   }
@@ -288,14 +278,12 @@
 .group-title svg:first-child {
   color: var(--dim);
 }
-.group-title .plus {
-  opacity: 0;
-}
-.group-title:is(:hover, :focus-within) .plus {
-  opacity: 1;
-}
 .nested {
   padding-left: 12px;
+}
+.workbench .nested .note-row {
+  padding-left: 12px;
+  gap: 8px;
 }
 .note-row[aria-current="page"] {
   background: var(--sel);
@@ -304,6 +292,77 @@
 }
 .note-row[aria-current="page"] time {
   color: #a7c7ea;
+}
+/* The comparison gallery shares the shell but has its own static tree. */
+.file-tree .group-title {
+  position: relative;
+}
+.file-tree .group-title.current {
+  color: var(--accent);
+}
+.file-tree .group-title button:first-child {
+  font-weight: 620;
+}
+.file-tree .file-count {
+  color: var(--dim);
+  font:
+    480 12px Inter,
+    system-ui,
+    sans-serif;
+  margin-right: 11px;
+  pointer-events: none;
+}
+.file-tree .nested {
+  --guide: color-mix(in srgb, var(--dim) 34%, transparent);
+  position: relative;
+  padding-left: 23px;
+}
+.file-tree .nested::before,
+.file-tree .nested .note-entry::before {
+  content: "";
+  position: absolute;
+  background: var(--guide);
+  pointer-events: none;
+}
+.file-tree .nested::before {
+  left: 12px;
+  top: -2px;
+  bottom: 15px;
+  width: 1px;
+}
+.file-tree .nested .note-entry::before {
+  right: 100%;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+}
+.file-tree .nested .note-row {
+  padding: 0 30px 0 8px;
+  gap: 7px;
+}
+.file-tree .note-row[aria-current] {
+  color: var(--accent);
+  box-shadow: inset 2px 0 var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+@media (hover: hover) {
+  .file-tree .file-count {
+    position: absolute;
+    right: 0;
+  }
+  .file-tree .group-title:not(:hover, :has(:focus-visible, .tool[aria-expanded="true"])) .tool {
+    opacity: 0;
+  }
+  .file-tree .group-title:is(:hover, :has(:focus-visible, .tool[aria-expanded="true"])) .file-count {
+    visibility: hidden;
+  }
+  .file-tree .note-entry:not(:hover, :focus-within, :has([aria-expanded="true"])) .entry-menu {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .file-tree .nested .note-entry:not(:hover, :focus-within, :has([aria-expanded="true"])) .note-row {
+    padding-right: 8px;
+  }
 }
 .workbench .user,
 .workbench .status {
@@ -402,6 +461,56 @@
 }
 .tab:is(.selected, :hover, :focus-within) .tool.close {
   opacity: 1;
+}
+.workbench .tab-bar {
+  background: var(--bg);
+  border-bottom-color: transparent;
+}
+.workbench:where(:not(.collapsed)) .tab-bar {
+  padding-left: 9px;
+}
+.tab-bar .tabs {
+  gap: 4px;
+}
+.tab-bar .tab {
+  position: relative;
+  height: 33px;
+  gap: 7px;
+  border-radius: 8px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  color: var(--dim);
+}
+.tab-bar .tab.selected {
+  color: var(--text);
+  background: var(--sel);
+  box-shadow: none;
+}
+.tab-bar .tab.selected svg {
+  color: var(--accent);
+}
+.tab-bar .tab > button:first-child {
+  min-width: 36px;
+}
+.tab-bar .tab > button:first-child::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.tab-bar .tab.selected .close {
+  position: relative;
+}
+/* Use the icon's slot to close a background tab without shifting its neighbours. */
+.tab-bar .tab:not(.selected) .close {
+  position: absolute;
+  left: 9px;
+  pointer-events: none;
+}
+.tab-bar .tab:not(.selected):is(:hover, :focus-within) .close {
+  pointer-events: auto;
+}
+.tab-bar .tab:not(.selected):is(:hover, :focus-within) .doc-icon {
+  opacity: 0;
 }
 .workbench .star[aria-pressed="true"] {
   color: #f2bd61;
@@ -742,6 +851,9 @@
   .full .tab {
     padding: 0 6px;
   }
+  .full .tab-bar .tab:not(.selected) .doc-icon {
+    opacity: 1;
+  }
   .full .workbench .bar .window-tools {
     margin: 0;
     padding: 0;
@@ -847,10 +959,6 @@
 .identity .tool[aria-pressed="true"] {
   color: var(--accent);
   background: var(--sel);
-}
-.workbench .nested .note-row {
-  padding-left: 12px;
-  gap: 8px;
 }
 .doc-icon.markdown {
   color: var(--dim);

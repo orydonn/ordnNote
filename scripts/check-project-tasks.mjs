@@ -119,7 +119,7 @@ try {
     await page.keyboard.insertText(extra);
     await save();
     assert.equal(await read("План"), plan.text + extra);
-    await page.getByRole("tab", { name: "Задачи проекта.md" }).click();
+    await page.getByRole("tab", { name: "Задачи проекта" }).click();
     await task("Уточнить сроки").waitFor();
     await complete("Снять размеры");
     await complete("Собрать шкаф");
@@ -150,7 +150,7 @@ try {
     await page.keyboard.insertText(" окна");
     await save();
     assert.equal(await read("План"), plan.text + " окна" + extra);
-    await page.getByRole("tab", { name: "Задачи проекта.md" }).click();
+    await page.getByRole("tab", { name: "Задачи проекта" }).click();
     await task("Снять размеры окна").waitFor();
     await page.keyboard.press("ControlOrMeta+e");
     const source = page.locator(".source .cm-content");

@@ -99,10 +99,6 @@
   text-overflow: ellipsis;
 }
 
-.workbench .md-check.in-progress {
-  border-color: var(--peach);
-  background: linear-gradient(to right, #edaf85 0 46%, transparent 46%);
-}
 .math-menu .formula-hint {
   font-size: 12px;
   line-height: 1.75;

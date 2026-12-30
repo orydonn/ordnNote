@@ -25,6 +25,15 @@
   padding-inline: var(--inset) calc(var(--inset) + 35px);
   scroll-padding: 16px;
 }
+.live .cm-scroller {
+  font-family: Inter, system-ui, sans-serif;
+  letter-spacing: -0.018em;
+  line-height: 1.58;
+  font-weight: 420;
+}
+.live :is(.md-codeblock, .md-math-source, .md-punct, .md-listmark) {
+  font-family: var(--mono);
+}
 .editor-host:not(.numbered) .cm-scroller {
   padding-left: calc(var(--inset) + 40px);
 }
@@ -36,7 +45,7 @@
 .editor-host .cm-line {
   padding: var(--line-padding) 6px;
   overflow-wrap: anywhere;
-  line-height: 1.67;
+  line-height: inherit;
 }
 .editor-host .cm-content ::selection,
 .editor-host .cm-content::selection {
@@ -68,14 +77,18 @@
   color: #aacdf5;
 }
 .live .md-h1 {
-  font-size: 1.85em;
-  line-height: 1.34;
+  font-size: 1.94em;
+  line-height: 1.2;
+  font-weight: 695;
   color: #e0e9f5;
   padding-block: 4px 8px;
-  letter-spacing: -0.048em;
+  letter-spacing: -0.045em;
 }
 .live .md-h2 {
-  font-size: 1.26em;
+  font-size: 1.235em;
+  font-weight: 620;
+  letter-spacing: -0.032em;
+  line-height: 1.4;
   padding-block: 0 8px;
 }
 .live :is(.md-h3, .md-h4) {
@@ -93,43 +106,64 @@
   font-size: 0.92em;
 }
 .editor-host .md-meta {
-  padding-block: 5px 8px;
-  font-size: 15px;
-  line-height: 1.65;
+  /* Keep the editable text in normal inline flow for CodeMirror. */
+  display: flow-root;
+  padding-block: 5px 1px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 24px;
+  letter-spacing: -0.01em;
 }
 .md-meta:before,
 .md-meta:after {
   display: inline-block;
-  vertical-align: 1px;
-  color: var(--dim);
-  font:
-    485 13px/1.6 Inter,
-    sans-serif;
-  letter-spacing: -0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
 }
 .md-meta:before {
   content: var(--stage);
-  color: #a7d2ff;
-  background: #254567;
-  border-radius: 20px;
-  margin-right: 15px;
-  padding: 2px 9px;
+  color: var(--accent);
+  background: radial-gradient(circle at 5px center, currentColor 3px, #8dbeff1a 4px 6px, transparent 7px);
+  padding-left: 17px;
+  margin-right: 16px;
+}
+.md-meta .md-tag {
+  font-size: inherit;
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--peach) 9%, transparent);
+  box-decoration-break: clone;
+}
+.md-meta .md-tag + .md-tag {
+  margin-left: 4px;
 }
 .md-meta:after {
   content: var(--modified);
-  margin-left: 17px;
+  float: right;
+  font-size: 12.5px;
+  color: var(--dim);
+  padding-left: 19px;
+  margin-left: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238799b4' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='9.5'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E")
+    left center / 13px no-repeat;
 }
 .editor-host .md-links {
-  line-height: 1.85;
-  padding-block: 6px 21px;
+  line-height: 25px;
+  padding-block: 6px 11px;
   border-bottom: 1px solid var(--line);
-  font-size: 14px;
+  font-size: 13.5px;
+  font-weight: 500;
 }
 .editor-host .md-links:before {
-  content: "↗";
-  font-size: 16px;
+  content: "";
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  vertical-align: -3px;
   margin-right: 12px;
-  color: var(--dim);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238799b4' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8'/%3E%3C/svg%3E")
+    center / contain no-repeat;
 }
 .editor-host .md-wiki {
   color: var(--accent);
@@ -139,18 +173,27 @@
   text-decoration-color: #8dbeff75;
 }
 .live .md-links .md-wiki {
-  color: #bbd1ea;
-  background: #1a293a;
-  border-radius: 5px;
-  padding: 3px 7px;
-  box-shadow: 0 0 0 1px #91bce72e;
   text-decoration: none;
+}
+.md-links .md-wiki ~ .md-wiki:before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 12px 0 7px;
+  border-radius: 50%;
+  background: var(--dim);
+  vertical-align: middle;
 }
 .editor-host .md-wiki.editing {
   cursor: text;
 }
 .editor-host .md-wiki:not(.editing):hover {
   background: #294666;
+}
+.live .md-links .md-wiki:not(.editing):hover {
+  background: transparent;
+  text-decoration: underline;
 }
 .editor-host .md-url {
   color: var(--accent);
@@ -221,18 +264,21 @@
   color: var(--dim);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
-  text-decoration-color: #758aa5;
+  text-decoration-color: var(--dim);
 }
 .workbench button.md-check {
   display: inline-block;
-  vertical-align: -0.08em;
-  width: 1em;
-  height: 1em;
+  vertical-align: -0.14em;
+  width: 1.07em;
+  height: 1.07em;
   margin-right: 0.75em;
   color: var(--mint);
-  border: 1.5px solid var(--dim);
-  border-radius: 4px;
-  box-shadow: inset 0 0 0 0.45px var(--dim);
+  border: 1.55px solid var(--dim);
+  border-radius: 50%;
+}
+.workbench .md-check.in-progress {
+  background: radial-gradient(circle, var(--peach) 0 39%, transparent 42%);
+  border-color: var(--peach);
 }
 .workbench button.md-check:hover {
   border-color: var(--accent);
@@ -240,7 +286,6 @@
 .workbench .md-check[aria-checked="true"] {
   border-color: var(--mint);
   background: var(--mint);
-  box-shadow: none;
 }
 .md-check[aria-checked="true"]:before {
   content: "";
@@ -251,6 +296,43 @@
   border: solid #142434;
   border-width: 0 0 2px 2px;
   transform: rotate(-45deg);
+}
+.editor-host .completion {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: 2px;
+  margin-left: 14px;
+  color: var(--sub);
+  font:
+    500 13px/1.5 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+.editor-host .completion i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: conic-gradient(var(--mint) var(--completed), var(--line) 0%);
+  mask: radial-gradient(closest-side, transparent 60%, #000 65%);
+}
+.editor-host .working,
+.project-task-text small {
+  display: inline-block;
+  vertical-align: 1px;
+  margin-left: 12px;
+  font:
+    515 12px/1.6 Inter,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: var(--peach);
+  background: color-mix(in srgb, var(--peach) 11%, transparent);
+  padding: 0 7px;
+  border-radius: 5px;
 }
 .source .md-h1 {
   font-size: 1.54em;
@@ -413,21 +495,12 @@
 }
 .workbench .project-task .md-check {
   flex: none;
-  margin-top: 0.335em;
+  margin-top: 0.255em;
 }
 .workbench .project-task-text {
   min-width: 0;
   overflow-wrap: anywhere;
   border-radius: 4px;
-}
-.project-task-text small {
-  margin-left: 0.75em;
-  color: var(--peach);
-  font:
-    510 0.78em/1 Inter,
-    system-ui,
-    sans-serif;
-  white-space: nowrap;
 }
 .project-task [aria-checked="true"] + button {
   color: var(--dim);

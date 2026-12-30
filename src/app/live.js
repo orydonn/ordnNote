@@ -1,4 +1,4 @@
-import { doingSuffix } from "./tasks/markdown.js";
+import { doingComment, taskProgress, working } from "./tasks/progress.js";
 import { isProjectTasksBlock } from "./syntax.js";
 import { inlineDestination, markdownLink, wikiLink } from "./internalLinks.js";
 import { Facet } from "@codemirror/state";
@@ -39,9 +39,9 @@ class TaskBox extends WidgetType {
       if (!/^\[[ xX]\]$/.test(view.state.sliceDoc(at - 1, at + 2))) return;
       const changes = [{ from: at, to: at + 1, insert: this.done ? " " : "x" }];
       const line = view.state.doc.lineAt(at);
-      const status = doingSuffix.exec(line.text);
-      if (status)
-        changes.push({ from: line.from + status.index, to: line.from + status.index + status[0].length });
+      const status = doingComment(syntaxTree(view.state), line);
+      // An untitled task still needs a space after the closing bracket.
+      if (status) changes.push({ from: Math.max(status.from, this.mark + 4), to: status.to });
       view.dispatch({
         changes,
         userEvent: "input.toggle",
@@ -113,6 +113,8 @@ function decorate(view) {
       switch (name) {
         case "HeaderMark": {
           const line = doc.lineAt(from);
+          const progress = !source && taskProgress(tree, doc, ref.node);
+          if (progress) ranges.push(progress);
           const level = ref.node.parent.name.at(-1);
           lineStyle(line.from, "md-heading md-h" + level);
           if (lineActive(line)) mark(from, to, "md-punct");
@@ -123,21 +125,22 @@ function decorate(view) {
           const line = doc.lineAt(from),
             task = ref.node.nextSibling?.getChild("TaskMarker");
           if (task) {
-            const status = doingSuffix.exec(line.text);
-            if (status && !source) {
-              const start = line.from + status.index;
-              if (!selected(start + 1, line.to + 1)) hide(start, start + status[0].length);
-              else mark(start, line.to, "md-punct");
+            const done = state.sliceDoc(task.from + 1, task.from + 2) !== " ";
+            const status = !source && doingComment(tree, line);
+            if (status) {
+              if (!selected(status.from + 1, line.to + 1))
+                hide(status.from, status.to, done ? undefined : working);
+              else mark(status.from, line.to, "md-punct");
             }
             if (!selected(from, task.to)) {
               if (to - from > 1) mark(from, to, "md-listmark");
               hide(
                 to - from > 1 ? task.from : from,
-                spaceAfter(task.to),
-                new TaskBox(state.sliceDoc(task.from + 1, task.from + 2) !== " ", task.from, !!status),
+                status?.from === task.to ? task.to : spaceAfter(task.to),
+                new TaskBox(done, task.from, !!status),
               );
             } else mark(from, task.to, "md-listmark");
-            if (state.sliceDoc(task.from + 1, task.from + 2) !== " ") {
+            if (done) {
               mark(task.to, line.to, "md-done");
               mark(from, task.to, "md-tick");
             }

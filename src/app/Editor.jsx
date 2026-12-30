@@ -12,6 +12,7 @@ import { wikiLinks } from "./wiki";
 import { mathExtension, mathMarkdown } from "./math/math";
 import { blockExtension, watchTaskHosts } from "./blocks";
 import { ProjectTasks } from "./tasks/ProjectTasks";
+import { indexNote } from "./noteIndex";
 
 const mode = new Compartment(),
   gutter = new Compartment();
@@ -183,8 +184,15 @@ export function Editor({
     });
     if (numbers) view.requestMeasure(measureNumbers);
   }, [note.id, source, numbers, size]);
-  const tasks = note.text.match(/^[ \t]*[-+*] \[[ xX]\] /gm) ?? [];
-  const stage = tasks.length ? (tasks.every((t) => /\[[xX]\]/.test(t)) ? "Готово" : "В работе") : "Заметка";
+  // Only a tag row under an H1 displays the note status. Share the task
+  // index with the board so code examples never affect that status.
+  const tasks =
+    !source && /^# [^\n]*\n#/.test(note.text) && /\[[ xX]\]/.test(note.text) ? indexNote(note).markers : [];
+  const stage = !tasks.length
+    ? "Заметка"
+    : tasks.some(({ from }) => note.text[from + 1] === " ")
+      ? "В работе"
+      : "Готово";
   const updated = new Date(note.updated);
   const when =
     updated.toDateString() === new Date().toDateString()
@@ -194,7 +202,7 @@ export function Editor({
     <div
       ref={mount}
       className={"editor-host " + (source ? "source" : "live") + (numbers ? " numbered" : "")}
-      style={{ "--stage": JSON.stringify("●  " + stage), "--modified": JSON.stringify(when) }}
+      style={{ "--stage": JSON.stringify(stage), "--modified": JSON.stringify(when) }}
     >
       {taskHosts?.map((host, i) => createPortal(<ProjectTasks />, host, i))}
     </div>

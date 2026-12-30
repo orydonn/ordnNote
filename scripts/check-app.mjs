@@ -43,6 +43,8 @@ async function shot(name) {
 const type = (text) => page.keyboard.insertText(text);
 const key = (ch) => page.keyboard.press(ch);
 const line = (n) => page.locator(".cm-content .cm-line").nth(n - 1);
+const font = (element) => element.evaluate((el) => getComputedStyle(el).fontFamily);
+const noteStatus = () => page.locator(".md-meta").evaluate((el) => getComputedStyle(el, "::before").content);
 const saved = async () => {
   await key("Meta+s");
   await page.locator(".saved").filter({ hasText: "Сохранено" }).waitFor();
@@ -96,14 +98,35 @@ try {
   await shot("app-live");
   const main = await read("Домашняя студия");
   assert.ok(main.startsWith("# Домашняя студия"));
+  assert.equal(await page.locator(".tab.selected .clip").textContent(), "Домашняя студия");
+  const project = page.locator(".project:has([aria-current=page])");
+  assert.equal(
+    Number(await project.locator(".file-count").textContent()),
+    await project.locator(".note-row").count(),
+  );
   assert.equal(await line(1).textContent(), "Домашняя студия");
+  assert.match(await font(line(1)), /^Inter/);
+  assert.match(await font(line(5)), /^Inter/);
+  assert.match(await font(page.locator(".cm-gutterElement").first()), /monospace/);
+  assert.equal(await noteStatus(), '"В работе"');
+  assert.equal(await page.locator(".md-meta .md-tag").count(), 2);
+  assert.equal(await page.locator(".md-links .md-wiki").count(), 3);
+  assert.equal(await page.locator(".completion").textContent(), "1 из 3");
   assert.equal(await page.locator(".md-check").count(), 3);
   await page.locator(".md-check").nth(1).click();
   await saved();
-  assert.ok((await read("Домашняя студия")).includes("- [x] Заказать"));
+  assert.equal(await page.locator(".completion").textContent(), "2 из 3");
+  assert.equal(await read("Домашняя студия"), main.replace("- [ ] Заказать", "- [x] Заказать"));
+  await page.locator(".md-check").last().click();
+  await saved();
+  assert.equal(await page.locator(".completion").textContent(), "3 из 3");
+  assert.equal(await noteStatus(), '"Готово"');
+  await page.locator(".md-check").last().click();
   await key("Meta+e");
   await page.locator(".source").waitFor();
   assert.equal(await line(1).textContent(), "# Домашняя студия");
+  assert.match(await font(line(5)), /monospace/);
+  assert.equal(await page.locator(".md-meta, .md-links, .completion, .working").count(), 0);
   await shot("app-source");
   await key("Meta+e");
   await page.locator(".md-wiki").first().click();
@@ -122,6 +145,7 @@ try {
   assert.equal(await l.textContent(), "Мой жирный и курсив, старый, маркер, код.");
   for (const tag of ["bold", "italic", "strike", "highlight", "code"])
     assert.equal(await l.locator(".md-" + tag).count(), 1);
+  assert.match(await font(l.locator(".md-code")), /monospace/);
   await l.locator(".md-bold").click();
   assert.ok((await l.textContent()).includes("**жирный**"));
   await key("Meta+ArrowDown");
@@ -139,12 +163,13 @@ try {
   console.log("Saved Markdown", JSON.stringify(doc));
   assert.ok(doc.includes("- [ ] Купить лампу\n- [ ] Проверить\n> Цитата\n```md"));
   assert.equal(await page.locator(".md-codeblock .md-bold").count(), 0);
+  assert.match(await font(page.locator(".md-codeblock").first()), /monospace/);
   await shot("app-input");
   await key("Meta+k");
   await page.locator(".finder input").fill("Домашняя студия");
   await key("Enter");
   assert.equal(await line(1).textContent(), "Домашняя студия");
-  await page.getByRole("tab", { name: "Мой тест.md" }).click();
+  await page.getByRole("tab", { name: /Мой тест$/ }).click();
   await key("Meta+ArrowDown");
   await type("Конец");
   assert.equal(await page.locator(".cm-content .cm-line").last().textContent(), "Конец");

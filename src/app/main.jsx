@@ -87,6 +87,12 @@ function WindowTools() {
 }
 const timestamp = new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" });
 const datestamp = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "short" });
+function noteTime(updated) {
+  const when = new Date(updated);
+  return new Date().toDateString() === when.toDateString()
+    ? timestamp.format(when)
+    : datestamp.format(when).replace(".", "");
+}
 function NoteRow({ item, pinned, virtual }) {
   const { go, note, open, dialog } = useDesk();
   const expanded = dialog?.type === "context" && dialog.id === item.id && dialog.pinned === pinned;
@@ -95,9 +101,6 @@ function NoteRow({ item, pinned, virtual }) {
   useLayoutEffect(() => {
     if (selected && !virtual) anchor.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
-  const when = new Date(item.updated);
-  const today = new Date().toDateString() === when.toDateString();
-  const time = today ? timestamp.format(when) : datestamp.format(when).replace(".", "");
   const actions = (e) => context(e, open, { id: item.id, pinned });
   return (
     <div className="note-entry" onContextMenu={actions}>
@@ -115,7 +118,7 @@ function NoteRow({ item, pinned, virtual }) {
       >
         <DocumentIcon note={item} />
         <span className="clip">{title(item)}</span>
-        <time>{time}</time>
+        {pinned && <time>{noteTime(item.updated)}</time>}
       </button>
       <Button
         icon={Ellipsis}
@@ -141,7 +144,7 @@ function NoteRows({ items, top, range, pinned = false }) {
   );
 }
 function Group({ group, items, top, range }) {
-  const { prefs, prefsChange, open, move, dialog } = useDesk();
+  const { prefs, prefsChange, note, open, move, dialog } = useDesk();
   const [hover, setHover] = useState(false);
   const collapsed = prefs.folded.includes(group);
   const Icon = collapsed ? Folder : FolderOpen;
@@ -168,7 +171,10 @@ function Group({ group, items, top, range }) {
         }
       }}
     >
-      <div className="row group-title" onContextMenu={(e) => context(e, open, { group })}>
+      <div
+        className={"row group-title" + (note?.group === group ? " current" : "")}
+        onContextMenu={(e) => context(e, open, { group })}
+      >
         <button className="row" aria-expanded={!collapsed} onClick={toggle}>
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
           <Icon size={16} />
@@ -179,6 +185,8 @@ function Group({ group, items, top, range }) {
           size={15}
           cls="plus"
           name={"Создать в папке «" + group + "»"}
+          aria-haspopup="dialog"
+          aria-expanded={dialog?.type === "new" && dialog.group === group}
           run={(e) => showMenu(e, open, "new", group)}
         />
         <Button
@@ -190,8 +198,9 @@ function Group({ group, items, top, range }) {
           aria-expanded={dialog?.type === "context" && dialog.group === group}
           run={(e) => context(e, open, { group })}
         />
+        {!collapsed && <span className="file-count">{items.length}</span>}
       </div>
-      {!collapsed && (
+      {!collapsed && items.length > 0 && (
         <div className="nested">
           <NoteRows items={items} top={top + 34} range={range} />
         </div>
@@ -274,7 +283,7 @@ function Sidebar() {
       </div>
       <nav
         aria-label="Заметки"
-        className="scroll"
+        className="scroll file-tree"
         ref={nav}
         onScroll={large ? (e) => setOffset(e.currentTarget.scrollTop) : undefined}
       >
@@ -325,7 +334,7 @@ function Tab({ id }) {
   const { prefs, go, lookup, closeTab, open } = useDesk();
   const selected = id === prefs.activeId,
     item = lookup(id),
-    caption = title(item) + (item.kind ? "" : ".md");
+    caption = title(item);
   const anchor = useRef();
   useLayoutEffect(() => {
     if (selected) anchor.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -366,7 +375,7 @@ function Toolbar() {
     );
   return (
     <>
-      <header className="row bar">
+      <header className="row bar tab-bar">
         {!prefs.sidebar && <WindowTools />}
         <div
           className="row tabs"
