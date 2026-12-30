@@ -19,7 +19,8 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { nameKey, title, validGroup } from "./model";
+import { groupName, inGroup, joinGroup, nameKey, parentGroup, title, validGroup } from "./model";
+import { folderConflict, folderOptions } from "./folders";
 import { documentKinds, projectTasksLabel } from "./documents";
 import { Brand, Button, useDesk, DocumentIcon } from "./ui";
 import { CopyNoteId } from "./AgentPanel";
@@ -101,7 +102,8 @@ export function NoteActions({ item, context = false }) {
 }
 
 function CreateOptions({ group }) {
-  const { createDocument } = useDesk();
+  const { createDocument, open, note } = useDesk();
+  const parent = group ?? note?.group;
   return (
     <>
       {Object.entries(documentKinds).map(([kind, label]) => (
@@ -128,6 +130,17 @@ function CreateOptions({ group }) {
         <DocumentIcon kind="project-tasks" size={16} />
         {projectTasksLabel}
       </button>
+      {parent && (
+        <button
+          className="row option"
+          data-create="subfolder"
+          title={"Создать в папке «" + parent + "»"}
+          onClick={() => open({ type: "subfolder", group: parent })}
+        >
+          <FolderPlus size={16} />
+          Подпапка
+        </button>
+      )}
     </>
   );
 }
@@ -202,9 +215,13 @@ export function ContextPanel() {
             <FilePenLine size={16} />
             Переименовать папку…
           </button>
+          <button className="row option" onClick={() => open({ type: "moveGroup", group })}>
+            <FolderInput size={16} />
+            Переместить папку…
+          </button>
           <button className="row option danger" onClick={() => askRemoval({ group })}>
             <Trash2 size={16} />
-            Удалить проект…
+            {parentGroup(group) ? "Удалить папку…" : "Удалить проект…"}
           </button>
         </>
       )}
@@ -213,10 +230,15 @@ export function ContextPanel() {
 }
 
 export function LibraryList() {
-  const { prefs, dialog, lookup, hide, go, open, move, askRemoval } = useDesk();
+  const { prefs, dialog, lookup, hide, go, open, move, moveGroup, askRemoval } = useDesk();
   const archive = dialog.type === "archive";
-  const label = archive ? "Архив" : "Переместить в папку";
-  const current = !archive && lookup(dialog.id);
+  const folder = dialog.type === "moveGroup";
+  const label = archive ? "Архив" : folder ? "Переместить папку" : "Переместить в папку";
+  const current = dialog.id && lookup(dialog.id);
+  const from = folder ? parentGroup(dialog.group) : current?.group;
+  const options = archive ? [] : folderOptions(prefs.groups);
+  const destinations = folder ? ["", ...options.filter((g) => !inGroup(g, dialog.group))] : options;
+  const occupied = folder && new Set(prefs.groups.map(nameKey));
   return (
     <section className="popover finder library" role="dialog" aria-label={label}>
       <div className="row query">
@@ -249,26 +271,38 @@ export function LibraryList() {
                 />
               </div>
             ))
-          : prefs.groups.map((group) => (
-              <button
-                key={group}
-                className="row option"
-                disabled={group === current.group}
-                onClick={() => move(current.id, group)}
-              >
-                <Folder size={16} />
-                <span className="clip">{group}</span>
-                {group === current.group && (
-                  <>
-                    <span className="space" />
-                    <Check size={16} />
-                  </>
-                )}
-              </button>
-            ))}
+          : destinations.map((group) => {
+              const conflict =
+                folder && group !== from && occupied.has(nameKey(joinGroup(group, groupName(dialog.group))));
+              return (
+                <button
+                  key={group}
+                  className="row option"
+                  title={
+                    conflict ? "Папка с таким названием уже есть" : group || "Сделать отдельным проектом"
+                  }
+                  disabled={group === from || conflict}
+                  onClick={() => (folder ? moveGroup(dialog.group, group) : move(current.id, group))}
+                >
+                  <Folder size={16} />
+                  <span className="clip">{group || "В корень проектов"}</span>
+                  {conflict && <small className="clip">Имя занято</small>}
+                  {group === from && (
+                    <>
+                      <span className="space" />
+                      <Check size={16} />
+                    </>
+                  )}
+                </button>
+              );
+            })}
       </div>
       {archive ? (
         <p>Нажми на заметку, чтобы восстановить её.</p>
+      ) : folder ? (
+        <p className="clip" title={dialog.group}>
+          Папка «{dialog.group}» переместится со всем содержимым.
+        </p>
       ) : (
         <button className="row option add" onClick={() => open({ type: "moveNew", id: current.id })}>
           <FolderPlus size={16} />В новую папку…
@@ -288,11 +322,12 @@ export function RemoveDialog() {
   const { target, ids, archivedCount, busy, error } = dialog;
   const [permanent, setPermanent] = useState(false);
   const file = target.id && lookup(target.id);
+  const nested = !file && !!parentGroup(target.group);
   const name = file ? title(file) : target.group;
   const caption = file
     ? file.group
     : fileCount(ids.length) + (archivedCount ? ", из них " + archivedCount + " в архиве" : "");
-  const prompt = file ? "Удалить файл?" : "Удалить проект?";
+  const prompt = file ? "Удалить файл?" : nested ? "Удалить папку?" : "Удалить проект?";
   return (
     <section
       className="popover removal"
@@ -319,12 +354,10 @@ export function RemoveDialog() {
           : permanent
             ? file
               ? "Файл будет удалён с диска без возможности восстановления."
-              : "Проект и все его файлы будут удалены с диска без возможности восстановления."
+              : "Папка со всеми подпапками и файлами будет удалена с диска без возможности восстановления."
             : file
               ? "Файл переместится в Корзину macOS."
-              : ids.length
-                ? "Проект и все его файлы переместятся в Корзину macOS."
-                : "Пустая папка переместится в Корзину macOS."}
+              : "Папка со всеми подпапками и файлами переместится в Корзину macOS."}
       </p>
       {window.ordn && (
         <label className="row permanent">
@@ -356,21 +389,27 @@ export function RemoveDialog() {
 
 const descriptions = {
   folder: ["Новая папка с заметкой", "Создать"],
+  subfolder: ["Новая подпапка", "Создать"],
   newLink: ["Создать связанную заметку?", "Создать"],
   rename: ["Переименовать заметку", "Переименовать"],
   renameGroup: ["Переименовать папку", "Переименовать"],
   moveNew: ["Переместить в новую папку", "Переместить"],
 };
 export function NameDialog() {
-  const { prefs, dialog, create, createDocument, hide, move, rename, renameGroup, lookup } = useDesk();
+  const { prefs, dialog, create, createDocument, createSubfolder, hide, move, rename, renameGroup, lookup } =
+    useDesk();
   const { type, id, group } = dialog;
   const [heading, action] = descriptions[type];
-  const initial = type === "rename" ? title(lookup(id)) : group || dialog.target || "";
+  const initial =
+    type === "rename" ? title(lookup(id)) : type === "renameGroup" ? groupName(group) : dialog.target || "";
+  const parent = type === "subfolder" ? group : type === "renameGroup" ? parentGroup(group) : "";
   const [name, edit] = useState(initial);
   const [kind, selectKind] = useState("markdown");
   const trimmed = name.trim();
-  const folder = ["folder", "renameGroup", "moveNew"].includes(type);
-  const conflict = folder && prefs.groups.some((f) => f !== group && nameKey(f) === nameKey(trimmed));
+  const folder = ["folder", "subfolder", "renameGroup", "moveNew"].includes(type);
+  const conflict =
+    folder &&
+    folderConflict(prefs.groups, joinGroup(parent, trimmed), type === "renameGroup" ? group : undefined);
   const invalid = folder && trimmed && !validGroup(trimmed);
   const disabled = !trimmed || conflict || invalid || (type.startsWith("rename") && trimmed === initial);
   return (
@@ -382,13 +421,20 @@ export function NameDialog() {
         e.preventDefault();
         if (disabled) return;
         if (type === "folder") createDocument(kind, trimmed);
-        else if (type === "moveNew") move(id, trimmed);
+        else if (type === "subfolder") createSubfolder(group, trimmed);
+        else if (type === "moveNew") move(id, trimmed, true);
         else if (type === "rename") rename(id, trimmed);
         else if (type === "renameGroup") renameGroup(group, trimmed);
         else create(trimmed);
       }}
     >
       <strong>{heading}</strong>
+      {parent && (
+        <div className="row parent-path" title={parent}>
+          <Folder size={15} />
+          <span className="clip">{parent}</span>
+        </div>
+      )}
       <input
         autoFocus
         onFocus={(e) => e.target.select()}

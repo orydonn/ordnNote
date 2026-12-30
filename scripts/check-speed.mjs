@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 const root = mkdtempSync(join(realpathSync(tmpdir()), "ordn-bench-"));
 const notesDir = join(root, "Notes");
 const packaged = process.argv.includes("--bundle");
+const nested = process.argv.includes("--nested");
 const count = 3000;
 let app;
 try {
@@ -15,8 +16,11 @@ try {
   const now = Date.now();
   mkdirSync(notesDir);
   for (let i = 0; i < count; i++) {
-    const group = "Раздел " + Math.floor(i / 100);
-    if (!(i % 100)) mkdirSync(join(notesDir, group));
+    const leaf = "Раздел " + Math.floor(i / 100);
+    const group = nested
+      ? "Проект " + Math.floor(i / 600) + "/Этап " + Math.floor(i / 200) + "/" + leaf
+      : leaf;
+    if (!(i % 100)) mkdirSync(join(notesDir, group), { recursive: true });
     const file = "Запись " + i + ".md";
     const text =
       "# Запись " +
@@ -34,7 +38,10 @@ try {
   }
   writeFileSync(
     join(notesDir, ".ordnnote.json"),
-    JSON.stringify({ prefs: { activeId: "s0", tabs: ["s0"] }, notes }),
+    JSON.stringify({
+      prefs: { activeId: "s0", tabs: ["s0"], folded: nested ? ["Проект 4", "Проект 4/Этап 14"] : [] },
+      notes,
+    }),
   );
   const start = performance.now();
   app = await electron.launch({

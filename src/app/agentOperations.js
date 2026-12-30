@@ -1,5 +1,5 @@
 import { buildGraph } from "./graph/index.js";
-import { nameKey, title, validGroup, withTitle } from "./model.js";
+import { groupChain, inGroup, nameKey, title, validGroupPath, withTitle } from "./model.js";
 import { readTasks, rewriteTask } from "./tasks/markdown.js";
 
 const textLimit = 65536;
@@ -184,13 +184,20 @@ function* tasks(notes, status) {
   }
 }
 
-function createNote(args, groups) {
+function createNote(args, groups, scope) {
   const { project, kind = "markdown", text = "" } = args;
   const name = string(args.title, 256).trim();
-  check(name && !/[\x00-\x1f]/.test(args.title) && project && project === project.trim());
+  check(name && !/[\x00-\x1f]/.test(args.title));
+  check(project && project.split("/").every((part) => part === part.trim()));
   check(kind === "markdown" || kind === "kanban");
-  if (groups.some((g) => g !== project && nameKey(g) === nameKey(project)))
-    fail("CONFLICT", "Используйте точное имя существующей папки.");
+  // A new leaf must not silently reuse a differently spelled parent. Never
+  // reveal a similarly named folder outside the exact access scope.
+  const paths = new Map(groupChain(project).map((path) => [nameKey(path), path]));
+  for (const group of groups) {
+    if (scope && !inGroup(group, scope)) continue;
+    const requested = paths.get(nameKey(group));
+    if (requested && requested !== group) fail("CONFLICT", "Используйте точное имя существующей папки.");
+  }
   return {
     id: crypto.randomUUID(),
     group: project,
@@ -237,23 +244,31 @@ export function runAgentOperation({ notes, prefs }, request, selection = null) {
   const { agentAccess: access, agentProject: scope = "", archived = [], groups = [] } = prefs ?? {};
   if (
     (access !== "read" && access !== "write") ||
-    (scope !== "" && !validGroup(scope)) ||
+    (scope !== "" && !validGroupPath(scope)) ||
     !Array.isArray(archived) ||
     !Array.isArray(groups)
   )
     fail("FORBIDDEN", "Доступ к заметкам отключён.");
+  if (scope && !groups.includes(scope))
+    fail("FORBIDDEN", "Разрешённая папка больше не существует. Проверьте настройки доступа.");
   checkFields(request, ["tool", "args"]);
   const { tool, args } = request;
   check(typeof tool === "string" && Object.hasOwn(fields, tool));
   if (writes.has(tool) && access !== "write") fail("FORBIDDEN", "Разрешено только чтение.");
   checkFields(args, fields[tool]);
   if (args.project !== undefined) {
-    check(validGroup(args.project));
-    if (scope && args.project !== scope) fail("FORBIDDEN", "Нет доступа к проекту.");
+    check(validGroupPath(string(args.project, 4096)));
+    if (scope && !inGroup(args.project, scope)) fail("FORBIDDEN", "Нет доступа к проекту.");
   }
-  const project = scope || args.project;
+  const project = args.project ?? scope;
+  // Validate each distinct path once, even when thousands of notes share it.
+  const folders = new Map();
+  function permitted(group) {
+    if (!folders.has(group)) folders.set(group, validGroupPath(group) && (!project || inGroup(group, project)));
+    return folders.get(group);
+  }
   const hidden = new Set(archived);
-  const visible = notes.filter((n) => !hidden.has(n.id) && (!project || n.group === project));
+  const visible = notes.filter((n) => !hidden.has(n.id) && permitted(n.group));
   function lookup(id) {
     const note = visible.find((n) => n.id === id);
     if (!note) fail("NOT_FOUND", "Документ не найден.");
@@ -265,8 +280,12 @@ export function runAgentOperation({ notes, prefs }, request, selection = null) {
   switch (tool) {
     case "list_projects": {
       const counts = new Map();
-      for (const g of groups) if (!scope || scope === g) counts.set(g, 0);
-      for (const n of visible) counts.set(n.group, (counts.get(n.group) ?? 0) + 1);
+      for (const g of groups) if (permitted(g)) counts.set(g, 0);
+      for (const note of visible) {
+        for (const path of groupChain(note.group)) {
+          if (permitted(path)) counts.set(path, (counts.get(path) ?? 0) + 1);
+        }
+      }
       const items = Array.from(counts)
         .slice(0, 500)
         .map(([project, count]) => ({ project, count }));
@@ -300,9 +319,7 @@ export function runAgentOperation({ notes, prefs }, request, selection = null) {
       return { result };
     }
     case "create_note": {
-      // The exact scoped name was checked above. A similar name in another
-      // project must not affect the response or reveal a restricted folder.
-      const note = Object.freeze(createNote(args, scope ? [scope] : groups));
+      const note = Object.freeze(createNote(args, groups, scope));
       return { result: metadata(note), note };
     }
     case "append_note":

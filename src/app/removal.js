@@ -1,3 +1,6 @@
+import { inGroup } from "./model.js";
+import { revealPath } from "./folders.js";
+
 function remainingHistory({ stack, pos }, activeId, visible) {
   if (activeId === null) return { stack: [], pos: -1 };
 
@@ -25,14 +28,14 @@ export function planRemoval(data, history, target) {
   const prefs = { ...data.prefs };
   if (field === "group") {
     if (!prefs.groups.includes(value)) throw new Error("Проект не найден");
-    prefs.groups = prefs.groups.filter((group) => group !== value);
-    prefs.folded = prefs.folded.filter((group) => group !== value);
+    prefs.groups = prefs.groups.filter((group) => !inGroup(group, value));
+    prefs.folded = prefs.folded.filter((group) => !inGroup(group, value));
   }
 
   const ids = [];
   const remaining = new Map();
   for (const note of data.notes) {
-    if (note[field] === value) ids.push(note.id);
+    if (field === "group" ? inGroup(note.group, value) : note.id === value) ids.push(note.id);
     else remaining.set(note.id, note);
   }
   if (field === "id" && !ids.length) throw new Error("Документ не найден");
@@ -47,7 +50,7 @@ export function planRemoval(data, history, target) {
     const right = prefs.tabs.slice(index + 1).find(visible);
     prefs.activeId = right ?? tabs.at(-1) ?? notes.find((n) => visible(n.id))?.id ?? null;
     const active = remaining.get(prefs.activeId);
-    if (active) prefs.folded = prefs.folded.filter((group) => group !== active.group);
+    if (active) prefs.folded = revealPath(prefs.folded, active.group);
   }
   if (prefs.activeId && !tabs.includes(prefs.activeId)) tabs.push(prefs.activeId);
   prefs.tabs = tabs;

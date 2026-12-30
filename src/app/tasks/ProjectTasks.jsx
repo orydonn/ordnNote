@@ -23,7 +23,7 @@ export function ProjectTasks() {
           <button
             className="row project-task-source"
             onClick={() => go(source.id)}
-            title={"Открыть «" + sourceName + "»"}
+            title={"Открыть «" + note.group + "/" + sourceName + "»"}
           >
             <DocumentIcon note={source} size={16} />
             <span className="clip">{sourceName}</span>
@@ -63,7 +63,7 @@ export function ProjectTasks() {
             "Все задачи проекта выполнены"
           ) : (
             <span>
-              Добавьте <code>- [ ]</code> в заметку или создайте карточку на канбане в этом проекте.
+              Добавьте <code>- [ ]</code> в заметку или создайте карточку на канбане в этой папке или её подпапках.
             </span>
           )}
         </div>

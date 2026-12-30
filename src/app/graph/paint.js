@@ -143,7 +143,7 @@ export function captions(ctx, scene, visible, width, height, scale) {
   candidates.sort((a, b) => rank(b) - rank(a));
   for (const p of candidates.slice(0, 160)) {
     if (chosen.length >= 90) break;
-    const w = Math.min(192, Math.ceil(ctx.measureText(p.node.name.slice(0, 70)).width) + 10);
+    const w = Math.min(192, Math.ceil(ctx.measureText(p.node.label.slice(0, 70)).width) + 10);
     const x = clamp(p.px, w / 2 + 6, width - w / 2 - 6);
     let best = null,
       score = Infinity;

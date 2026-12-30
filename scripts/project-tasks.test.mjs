@@ -56,3 +56,28 @@ test("a project keeps nested tasks, repeated labels and file order with exact so
   assert.equal(next, first.text.replace("  - [ ]", "  - [x]"));
   assert.equal(projectTasks(notes, { ...overview, group: "Нет" }).open.count, 0);
 });
+
+test("a summary includes its subtree only and distinguishes duplicate titles by relative path", () => {
+  const local = { id: "local", group, text: "# План\n\n- [ ] Проверить\n- [x] Согласовать" };
+  const child = { ...local, id: "child", group: group + "/Дом", kind: "kanban" };
+  const deep = { ...local, id: "deep", group: group + "/Дом/Этаж/Кухня" };
+  const notes = [
+    local,
+    { ...child, id: "near", group: group + "ы/Дом" },
+    child,
+    { ...child, id: "other", group: group + "/Домик" },
+    { ...deep, id: "canvas", kind: "canvas" },
+    deep,
+  ];
+  const names = (section) => section.groups.map((g) => g.name);
+  const all = projectTasks(notes, overview);
+  assert.deepEqual(names(all.open), ["План", "Дом/План", "Домик/План", "Дом/Этаж/Кухня/План"]);
+  assert.deepEqual(names(all.completed), names(all.open));
+  const branch = projectTasks(notes, { ...overview, group: child.group });
+  assert.deepEqual(names(branch.open), ["План", "Этаж/Кухня/План"]);
+  assert.equal(branch.completed.count, 2);
+  const [task] = branch.open.groups[1].tasks;
+  assert.equal(task.note, deep);
+  assert.equal(task.source, "План");
+  assert.equal(rewriteTask(task, { status: "done" }), deep.text.replace("[ ]", "[x]"));
+});

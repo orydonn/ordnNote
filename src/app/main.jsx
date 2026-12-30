@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   PanelLeft,
@@ -42,7 +42,16 @@ import { TypedDocument, ToolHeader, ToolBody, MathMenu } from "./Tools";
 import { Editor } from "./Editor";
 import { AgentPanel } from "./AgentPanel";
 import { useWorkspace } from "./workspace";
-import { initialWorkspace, title, withoutTaskStatus } from "./model";
+import {
+  groupChain,
+  groupName,
+  inGroup,
+  initialWorkspace,
+  parentGroup,
+  title,
+  withoutTaskStatus,
+} from "./model";
+import { folderDragType, layoutFolders, moveDestination } from "./folders";
 import * as commands from "./commands";
 import { Desk, useDesk, Button, Brand, DocumentIcon, showMenu } from "./ui";
 import { ContextPanel, LibraryList, NameDialog, NoteActions, RemoveDialog, Welcome } from "./Library";
@@ -144,42 +153,39 @@ function NoteRows({ items, top, range, pinned = false }) {
     </div>
   );
 }
-function Group({ group, items, top, range }) {
-  const { prefs, prefsChange, note, open, move, dialog } = useDesk();
-  const [hover, setHover] = useState(false);
-  const collapsed = prefs.folded.includes(group);
+function Group({ node, range, drag }) {
+  const { prefs, prefsChange, note, open, dialog } = useDesk();
+  const { group, items, children, collapsed, top, height, count, itemsTop } = node;
+  if (top + height < range.from || top > range.to) return <div className="project" style={{ height }} />;
   const Icon = collapsed ? Folder : FolderOpen;
   const toggle = () =>
     prefsChange({ folded: collapsed ? prefs.folded.filter((f) => f !== group) : [...prefs.folded, group] });
+  const active = note?.group === group || (collapsed && note && inGroup(note.group, group));
+  const drop = drag.destination(group);
   return (
-    <section
-      className={"project" + (hover ? " dropping" : "")}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(dragType)) return;
-        e.preventDefault();
-        e.dataTransfer.dropEffect = "move";
-        setHover(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setHover(false);
-      }}
-      onDrop={(e) => {
-        setHover(false);
-        const id = e.dataTransfer.getData(dragType);
-        if (id) {
-          e.preventDefault();
-          move(id, group);
-        }
-      }}
-    >
+    <section className="project" data-group={group}>
       <div
-        className={"row group-title" + (note?.group === group ? " current" : "")}
+        className={"row group-title" + (active ? " current" : "") + (drag.hover === group ? " dropping" : "")}
         onContextMenu={(e) => context(e, open, { group })}
+        {...drop}
       >
-        <button className="row" aria-expanded={!collapsed} onClick={toggle}>
+        <button
+          className="row"
+          aria-expanded={!collapsed}
+          title={group}
+          onClick={toggle}
+          draggable
+          onDragStart={(e) => drag.start(e, group)}
+          onKeyDown={(e) => {
+            if (e.key === (collapsed ? "ArrowRight" : "ArrowLeft")) {
+              e.preventDefault();
+              toggle();
+            }
+          }}
+        >
           {collapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
           <Icon size={16} />
-          <span className="clip">{group}</span>
+          <span className="clip">{groupName(group)}</span>
         </button>
         <Button
           icon={Plus}
@@ -199,46 +205,82 @@ function Group({ group, items, top, range }) {
           aria-expanded={dialog?.type === "context" && dialog.group === group}
           run={(e) => context(e, open, { group })}
         />
-        {!collapsed && <span className="file-count">{items.length}</span>}
+        {!collapsed && <span className="file-count">{count}</span>}
       </div>
+      {!collapsed && children.length > 0 && (
+        <div
+          className={"branches" + (!items.length ? " last" : "")}
+          style={{ "--tail": children.at(-1).height - 17 + "px" }}
+        >
+          {children.map((child) => (
+            <Group key={child.group} node={child} range={range} drag={drag} />
+          ))}
+        </div>
+      )}
       {!collapsed && items.length > 0 && (
-        <div className="nested">
-          <NoteRows items={items} top={top + 34} range={range} />
+        <div className="nested" {...drop}>
+          <NoteRows items={items} top={itemsTop} range={range} />
         </div>
       )}
     </section>
   );
 }
+function useFolderDrag() {
+  const { move, moveGroup, prefs, prefsChange } = useDesk();
+  const [source, setSource] = useState(null);
+  const [hover, setHover] = useState(null);
+  useEffect(() => {
+    if (!hover || !prefs.folded.includes(hover)) return;
+    const timer = setTimeout(() => prefsChange({ folded: prefs.folded.filter((f) => f !== hover) }), 600);
+    return () => clearTimeout(timer);
+  }, [hover, prefs.folded]);
+  function start(e, group) {
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData(folderDragType, group);
+    setSource(group);
+  }
+  function end() {
+    setSource(null);
+    setHover(null);
+  }
+  function destination(group) {
+    return {
+      onDragOver(e) {
+        const types = e.dataTransfer.types;
+        const allowed = types.includes(folderDragType)
+          ? source && moveDestination(prefs.groups, source, group)
+          : group && types.includes(dragType);
+        if (!allowed) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setHover(group);
+      },
+      onDragLeave(e) {
+        if (!e.currentTarget.contains(e.relatedTarget)) setHover((old) => (old === group ? null : old));
+      },
+      onDrop(e) {
+        const folder = e.dataTransfer.getData(folderDragType);
+        const id = e.dataTransfer.getData(dragType);
+        if (!folder && !id) return;
+        e.preventDefault();
+        end();
+        if (folder && folder === source) moveGroup(folder, group);
+        else if (group && id) move(id, group);
+      },
+    };
+  }
+  return { start, end, hover, destination, promote: source && parentGroup(source) };
+}
 function Sidebar() {
-  const { notes, open, prefs, tool, showTool } = useDesk();
+  const { notes, open, prefs, tool, showTool, revealFolder } = useDesk();
   const nav = useRef();
   const [offset, setOffset] = useState(0);
   const [height, setHeight] = useState(820);
-  const { pinned, groups, activeTop, total } = useMemo(() => {
-    const pinned = [],
-      byGroup = new Map(prefs.groups.map((g) => [g, []]));
-    for (const n of notes) {
-      if (n.star) pinned.push(n);
-      byGroup.get(n.group)?.push(n);
-    }
-    // Heights match the two section headers, group headers and note rows in shell.css.
-    let top = (pinned.length ? 45 + pinned.length * 32 : 0) + 45;
-    let activeTop;
-    const groups = prefs.groups.map((group, i) => {
-      if (i) top += 5;
-      const items = byGroup.get(group);
-      const expanded = !prefs.folded.includes(group);
-      const height = 34 + (expanded ? items.length * 32 : 0);
-      if (expanded) {
-        const index = items.findIndex((n) => n.id === prefs.activeId);
-        if (index !== -1) activeTop = top + 34 + index * 32;
-      }
-      const result = { group, items, top, height };
-      top += height;
-      return result;
-    });
-    return { pinned, groups, activeTop, total: top };
-  }, [notes, prefs.groups, prefs.folded, prefs.activeId]);
+  const drag = useFolderDrag();
+  const { pinned, roots, byGroup, activeTop, total } = useMemo(
+    () => layoutFolders(notes, prefs),
+    [notes, prefs.groups, prefs.folded, prefs.activeId],
+  );
   const large = total > 32 * 130;
   const range = large ? { from: offset - 400, to: offset + height + 400 } : { from: 0, to: Infinity };
   useLayoutEffect(() => {
@@ -249,15 +291,14 @@ function Sidebar() {
   }, [large]);
   useLayoutEffect(() => {
     const el = nav.current;
-    if (
-      large &&
-      activeTop !== undefined &&
-      (activeTop < el.scrollTop || activeTop + 32 > el.scrollTop + el.clientHeight)
-    ) {
-      el.scrollTop = activeTop - el.clientHeight / 2;
-      setOffset(el.scrollTop);
+    const target = byGroup.get(revealFolder.current)?.top;
+    revealFolder.current = null;
+    const top = target ?? (large ? activeTop : undefined);
+    if (top !== undefined && (top < el.scrollTop || top + 34 > el.scrollTop + el.clientHeight)) {
+      el.scrollTop = top - el.clientHeight / 2;
+      if (large) setOffset(el.scrollTop);
     }
-  }, [prefs.activeId, activeTop, large]);
+  }, [prefs.activeId, prefs.groups, prefs.folded, activeTop, large]);
   return (
     <aside className="sidebar">
       <WindowTools />
@@ -285,6 +326,7 @@ function Sidebar() {
       <nav
         aria-label="Заметки"
         className="scroll file-tree"
+        onDragEnd={drag.end}
         ref={nav}
         onScroll={large ? (e) => setOffset(e.currentTarget.scrollTop) : undefined}
       >
@@ -297,8 +339,8 @@ function Sidebar() {
             <NoteRows items={pinned} pinned top={45} range={range} />
           </section>
         )}
-        <h2 className="row">
-          Проекты
+        <h2 className={"row project-root" + (drag.hover === "" ? " dropping" : "")} {...drag.destination("")}>
+          {drag.promote ? "В корень проектов" : "Проекты"}
           <span className="space" />
           <Button
             icon={FolderPlus}
@@ -307,13 +349,9 @@ function Sidebar() {
             run={() => open({ type: "folder" })}
           />
         </h2>
-        {groups.map((g) =>
-          g.top + g.height < range.from || g.top > range.to ? (
-            <div key={g.group} className="project" style={{ height: g.height }} />
-          ) : (
-            <Group key={g.group} {...g} range={range} />
-          ),
-        )}
+        {roots.map((node) => (
+          <Group key={node.group} node={node} range={range} drag={drag} />
+        ))}
       </nav>
       {!!prefs.archived.length && (
         <button className="row archive" aria-label="Архив" onClick={() => open({ type: "archive" })}>
@@ -353,6 +391,27 @@ function Tab({ id }) {
       {prefs.tabs.length > 1 && (
         <Button cls="close" name={"Закрыть " + caption} icon={X} size={13} run={() => closeTab(id)} />
       )}
+    </div>
+  );
+}
+function FolderPath({ group }) {
+  const { open } = useDesk();
+  const ref = useRef();
+  useLayoutEffect(() => {
+    // Keep the nearest folder visible in long paths. All ancestors remain
+    // reachable with the trackpad or keyboard.
+    ref.current.scrollLeft = ref.current.scrollWidth;
+  }, [group]);
+  return (
+    <div className="row folder-path" ref={ref} title={group}>
+      {groupChain(group).map((path, i) => (
+        <React.Fragment key={path}>
+          {i ? <ChevronRight size={13} /> : <Folder size={14} />}
+          <button className="clip path" title={path} onClick={() => open({ type: "find", group: path })}>
+            {groupName(path)}
+          </button>
+        </React.Fragment>
+      ))}
     </div>
   );
 }
@@ -414,10 +473,7 @@ function Toolbar() {
           disabled={history.pos === history.stack.length - 1}
           run={() => travel(1)}
         />
-        <button className="row path" onClick={() => open({ type: "find", group: note.group })}>
-          <Folder size={14} />
-          <span className="clip">{note.group}</span>
-        </button>
+        <FolderPath group={note.group} />
         <ChevronRight size={13} />
         {note.kind ? (
           <button
@@ -462,9 +518,9 @@ function Footer() {
   const words = content.match(/[\p{L}\p{N}]+/gu)?.length || 0;
   return (
     <footer className="row status">
-      <button className="row" onClick={() => open({ type: "find", group: note.group })}>
+      <button className="row" title={note.group} onClick={() => open({ type: "find", group: note.group })}>
         <Folder size={13} />
-        <span className="clip">{note.group}</span>
+        <span className="clip">{groupName(note.group)}</span>
       </button>
       <span className="space" />
       {error ? (
@@ -521,7 +577,7 @@ function Finder() {
       notes
         .filter(
           (n) =>
-            (!dialog.group || dialog.group === n.group) &&
+            (!dialog.group || inGroup(n.group, dialog.group)) &&
             (!term || (n.text + " " + n.group).toLowerCase().includes(term)),
         )
         .sort((a, b) => (term ? rank(a) - rank(b) : 0) || b.updated - a.updated),
@@ -532,7 +588,7 @@ function Finder() {
     if (e.key === "Enter") {
       e.preventDefault();
       if (list.length) go(list[cursor].id);
-      else create(query.trim());
+      else create(query.trim(), dialog.group);
       return;
     }
     if (!["ArrowDown", "ArrowUp"].includes(e.key) || !list.length) return;
@@ -577,13 +633,15 @@ function Finder() {
               <DocumentIcon note={p} size={16} />
               <span className="clip">{title(p)}</span>
               <span className="space" />
-              <small className="clip">{p.group}</small>
+              <small className="clip" title={p.group}>
+                {p.group}
+              </small>
               {cursor === start + i && <CornerDownLeft size={16} />}
             </button>
           ))}
         </div>
       </div>
-      <button className="row option add" onClick={() => create(query.trim())}>
+      <button className="row option add" onClick={() => create(query.trim(), dialog.group)}>
         <Plus size={16} />
         <span className="clip">{term ? "Создать «" + query.trim() + "»" : "Новая заметка"}</span>
         <span className="space" />
@@ -739,6 +797,7 @@ function Overlay() {
       archive: LibraryList,
       remove: RemoveDialog,
       move: LibraryList,
+      moveGroup: LibraryList,
     }[dialog.type] ?? NameDialog;
   return (
     <div

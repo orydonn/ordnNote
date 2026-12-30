@@ -9,7 +9,8 @@ import {
 } from "@codemirror/autocomplete";
 import { syntaxTree } from "@codemirror/language";
 import { keymap } from "@codemirror/view";
-import { nameKey, title } from "./model.js";
+import { nameKey } from "./model.js";
+import { wikiTargets } from "./internalLinks.js";
 import { mathSource } from "./math/math.js";
 
 const target = /\[\[[^\[\]|`\n]*$/;
@@ -41,7 +42,7 @@ function insertLink(view, completion, from, to) {
   const tail = state.sliceDoc(to, state.doc.lineAt(to).to);
   // When editing an existing link, replace its whole target and keep its alias.
   const rest = /^[^\[\]|]*(\|[^\[\]]*)?\]\]|^\]/.exec(tail);
-  const text = completion.label + (rest?.[1] ?? "") + "]]";
+  const text = completion.address + (rest?.[1] ?? "") + "]]";
   view.dispatch({
     ...insertCompletionText(state, text, from, to + (rest?.[0].length ?? 0)),
     annotations: pickedCompletion.of(completion),
@@ -57,16 +58,25 @@ export function wikiSource(getNotes) {
     dismissed.delete(context.view);
     if (!match || literal(state, match.from)) return null;
 
+    const byPath = match.text.includes("/");
     const seen = new Set(),
       options = [];
-    for (const note of getNotes()) {
-      const label = title(note);
-      const key = nameKey(label);
-      if (seen.has(key) || /[\[\]|\r\n]/.test(label)) continue;
+    for (const { note, name, address, ambiguous } of wikiTargets(getNotes(), byPath)) {
+      const key = nameKey(address);
+      if (ambiguous || seen.has(key) || /[\[\]|\r\n]/.test(address)) continue;
       seen.add(key);
-      options.push({ label, apply: insertLink });
+      options.push({
+        label: byPath ? address : name,
+        detail: byPath ? undefined : note.group,
+        address,
+        apply: insertLink,
+      });
     }
-    return { from: match.from + 2, options, validFor: /^[^\[\]|`\n]*$/ };
+    return {
+      from: match.from + 2,
+      options,
+      validFor: (text) => text.includes("/") === byPath && !/[\[\]|`\n]/.test(text),
+    };
   };
 }
 

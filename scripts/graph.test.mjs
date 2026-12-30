@@ -71,6 +71,17 @@ test("links are explicit, not inferred from tags, folders, repeated text or file
   const positions = (notes) => layout(buildGraph(notes), defaults).list.map(({ x, y, id }) => [id, x, y]);
   assert.deepEqual(positions(links), positions([...links].reverse().map((n) => ({ ...n, group: n.id }))));
 });
+test("search the complete graph path and qualify only duplicate captions", () => {
+  const graph = buildGraph([
+    { ...note("a", "", "План"), group: "Дом/Этаж/Кухня" },
+    { ...note("b", "", "ПЛАН"), group: "Дом/Этаж/Холл" },
+    { ...note("c", "", "Смета"), group: "Дом/Этаж/Кухня" },
+  ]);
+  assert.deepEqual(graph.nodes.map((n) => n.label), ["Дом/Этаж/Кухня/План", "Дом/Этаж/Холл/ПЛАН", "Смета"]);
+  assert.deepEqual(findNodes(graph, "дом/этаж/кухня/план").map((n) => n.id), ["a"]);
+  assert.deepEqual(findNodes(graph, "этаж/холл пл").map((n) => n.id), ["b"]);
+  assert.deepEqual(findNodes(graph, "кухня/смета").map((n) => n.id), ["c"]);
+});
 test("deterministic simulation settles and leaves graph data immutable", () => {
   const scene = layout(sample, defaults);
   const initial = inputs(scene);

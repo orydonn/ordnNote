@@ -1,5 +1,5 @@
 import { indexNote } from "../noteIndex.js";
-import { title, doingSuffix } from "../model.js";
+import { title, doingSuffix, inGroup } from "../model.js";
 
 const doingMark = " <!-- ordn:doing -->";
 export { doingSuffix };
@@ -46,11 +46,15 @@ export function projectTasks(notes, overview) {
   const open = { count: 0, groups: [] };
   const completed = { count: 0, groups: [] };
   for (const source of notes) {
-    if (source.group !== overview.group || source.id === overview.id || source.kind === "canvas") continue;
+    if (source.id === overview.id || source.kind === "canvas" || !inGroup(source.group, overview.group))
+      continue;
+    const subfolder = source.group.slice(overview.group.length + 1);
     for (const task of readTasks(source)) {
       const section = task.status === "done" ? completed : open;
-      if (section.groups.at(-1)?.source !== source)
-        section.groups.push({ source, name: task.source, tasks: [] });
+      if (section.groups.at(-1)?.source !== source) {
+        const name = subfolder ? subfolder + "/" + task.source : task.source;
+        section.groups.push({ source, name, tasks: [] });
+      }
       section.groups.at(-1).tasks.push(task);
       section.count++;
     }

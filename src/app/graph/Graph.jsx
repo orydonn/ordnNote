@@ -85,6 +85,7 @@ function SearchBox({ input, query, change, results, choose }) {
               type="button"
               key={node.id}
               data-id={node.id}
+              title={node.group + "/" + node.name}
               aria-current={cursor === i}
               onMouseEnter={() => highlight(i)}
               onClick={() => choose(node)}
@@ -254,7 +255,7 @@ export function Graph({ notes, activeId, openNote, value, onChange, editNote }) 
     const before = notes.find((n) => n.id === from).text;
     editNote(from, plan.text);
     dismiss();
-    say({ message: "Ссылка добавлена в «" + lookup(from).name + "»", from, before, after: plan.text });
+    say({ message: "Ссылка добавлена в «" + lookup(from).label + "»", from, before, after: plan.text });
   }
   function activate(id) {
     if (linking) return connect(linking, id);
@@ -396,7 +397,7 @@ export function Graph({ notes, activeId, openNote, value, onChange, editNote }) 
       {panel?.kind === "connect" && (
         <div className="graph-pop graph-confirm" role="dialog" aria-label="Добавить ссылку">
           <strong>Связать заметки?</strong>
-          <p>В конец заметки «{lookup(panel.from).name}» добавится ссылка</p>
+          <p>В конец заметки «{lookup(panel.from).label}» добавится ссылка</p>
           <code>{panel.plan.link}</code>
           <div>
             <button onClick={dismiss}>Отмена</button>
@@ -410,7 +411,7 @@ export function Graph({ notes, activeId, openNote, value, onChange, editNote }) 
         <div className="graph-notice" role="status">
           <span className="clip">
             {toast?.message ??
-              (linking ? "Из «" + lookup(linking).name + "» — выбери вторую заметку" : focused?.name)}
+              (linking ? "Из «" + lookup(linking).label + "» — выбери вторую заметку" : focused?.label)}
           </span>
           {toast?.from && (
             <button

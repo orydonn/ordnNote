@@ -47,6 +47,21 @@ export function validGroup(name) {
   );
 }
 
+// Folder identities are full, case-preserving paths. A slash is never a
+// valid part of a single name, so similarly named siblings stay distinct.
+export const validGroupPath = (path) => typeof path === "string" && path.split("/").every(validGroup);
+export const inGroup = (path, ancestor) => path === ancestor || path.startsWith(ancestor + "/");
+export const groupName = (path) => path.slice(path.lastIndexOf("/") + 1);
+export const parentGroup = (path) => path.substring(0, path.lastIndexOf("/"));
+export const joinGroup = (parent, name) => (parent ? parent + "/" + name : name);
+
+export function groupChain(path) {
+  const chain = [];
+  for (let i = path.indexOf("/"); i >= 0; i = path.indexOf("/", i + 1)) chain.push(path.slice(0, i));
+  chain.push(path);
+  return chain;
+}
+
 export function exampleWorkspace() {
   const now = Date.now();
   const notes = seed.map((p) => {
@@ -82,7 +97,8 @@ export function normalizeWorkspace({ notes, prefs: values }) {
   const prefs = { ...defaults, ...values };
   const visible = new Set(notes.map((n) => n.id));
   prefs.archived = unique(prefs.archived).filter((id) => visible.delete(id));
-  prefs.groups = [...new Set([...unique(prefs.groups).filter(validGroup), ...notes.map((n) => n.group)])];
+  const paths = new Set([...unique(prefs.groups).filter(validGroupPath), ...notes.map((n) => n.group)]);
+  prefs.groups = [...new Set([...paths].flatMap(groupChain))];
   prefs.folded = unique(prefs.folded).filter((f) => prefs.groups.includes(f));
   if (!Number.isInteger(prefs.size) || prefs.size < 13 || prefs.size > 24) prefs.size = defaults.size;
   prefs.tabs = unique(prefs.tabs).filter((id) => visible.has(id));

@@ -6,17 +6,24 @@ const { listenAgent } = require("./agent-socket.cjs");
 // Access is local to this Mac. Importing or restoring a notebook must never turn it on.
 const disabled = { access: "off", project: "" };
 const fileName = "agent-access.json";
+const settingsLimit = 4096;
 const failure = (code, message) => Object.assign(new Error(message), { code });
+
+// Keep in sync with validGroupPath in the renderer. The packaged main
+// process has no access to the renderer's source modules.
+function validProject(project) {
+  return (
+    typeof project === "string" &&
+    project.isWellFormed() &&
+    project.split("/").every(
+      (name) => name.trim() && !/^[.]|[\\:\x00-\x1f]/.test(name) && Buffer.byteLength(name) <= 220,
+    )
+  );
+}
 
 function settings(value) {
   const { access, project } = value ?? {};
-  if (
-    !["off", "read", "write"].includes(access) ||
-    typeof project !== "string" ||
-    !project.isWellFormed() ||
-    /^[.]|[\\/:\x00-\x1f]/.test(project) ||
-    Buffer.byteLength(project) > 220
-  )
+  if (!["off", "read", "write"].includes(access) || (project !== "" && !validProject(project)))
     throw new Error("Проверьте режим доступа и название проекта.");
   return { access, project };
 }
@@ -25,7 +32,7 @@ function readAccess(profile) {
   try {
     const file = path.join(profile, fileName);
     const stat = fs.lstatSync(file);
-    if (!stat.isFile() || stat.size > 4096 || stat.uid !== process.getuid() || stat.mode & 0o077)
+    if (!stat.isFile() || stat.size > settingsLimit || stat.uid !== process.getuid() || stat.mode & 0o077)
       return disabled;
     return settings(JSON.parse(fs.readFileSync(file, "utf8")));
   } catch {
@@ -35,9 +42,11 @@ function readAccess(profile) {
 
 function writeAccess(profile, value) {
   const next = settings(value);
+  const json = JSON.stringify(next);
+  if (Buffer.byteLength(json) > settingsLimit) throw new Error("Слишком длинный путь к папке.");
   const temp = path.join(profile, ".agent-" + randomUUID());
   try {
-    fs.writeFileSync(temp, JSON.stringify(next), { mode: 0o600, flag: "wx", flush: true });
+    fs.writeFileSync(temp, json, { mode: 0o600, flag: "wx", flush: true });
     fs.renameSync(temp, path.join(profile, fileName));
   } finally {
     fs.rmSync(temp, { force: true });

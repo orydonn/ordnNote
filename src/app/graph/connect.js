@@ -1,22 +1,10 @@
-import { nameKey, title } from "../model.js";
+import { title } from "../model.js";
 import { buildGraph } from "./index.js";
 
-function linkFor(nodes, target) {
-  let address = target.name;
-  const key = nameKey(address);
-  if (nodes.some((node) => node.id !== target.id && nameKey(node.name) === key)) {
-    address = target.group + "/" + target.name;
-    // A qualified path can also be the literal title of another note.
-    const path = nameKey(address);
-    const conflict = nodes.some(
-      (node) =>
-        node.id !== target.id &&
-        (nameKey(node.name) === path || nameKey(node.group + "/" + node.name) === path),
-    );
-    if (conflict) throw new Error("У нескольких заметок один адрес. Переименуйте одну из них.");
-  }
-  if (/[\[\]|\r\n]/.test(address)) throw new Error("В названии есть символы, недопустимые в ссылке.");
-  return "[[" + address + "]]";
+function linkFor({ label, ambiguous }) {
+  if (ambiguous) throw new Error("У нескольких заметок один адрес. Переименуйте одну из них.");
+  if (/[\[\]|\r\n]/.test(label)) throw new Error("В названии есть символы, недопустимые в ссылке.");
+  return "[[" + label + "]]";
 }
 
 function appendLink(source, link) {
@@ -42,7 +30,7 @@ export function planConnection(notes, fromId, toId) {
   const before = graph.byId.get(fromId);
   if (before.outgoing.has(toId)) throw new Error("Такая ссылка уже есть.");
 
-  const link = linkFor(graph.nodes, target);
+  const link = linkFor(target);
   const text = appendLink(source, link);
   // Validate in context: an open Markdown block can swallow a valid link.
   const next = notes.map((note) => (note === source ? { ...note, text } : note));

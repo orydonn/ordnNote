@@ -2,12 +2,25 @@ import { useEffect, useEffectEvent, useState } from "react";
 import { isolateHistory } from "@codemirror/commands";
 import { runAgentOperation } from "./agentOperations.js";
 import { changedSpan, patchSince } from "./changes.js";
-import { title } from "./model.js";
+import { revealPath } from "./folders.js";
+import { groupChain, inGroup, title } from "./model.js";
 
 const fail = (code, message) => {
   throw Object.assign(new Error(message), { code });
 };
 const normalize = (text) => text.replace(/\r\n?/g, "\n");
+
+export function prefsAfterCreate(prefs, note) {
+  const groups = [...new Set([...prefs.groups, ...groupChain(note.group)])];
+  if (prefs.activeId) return { ...prefs, groups };
+  return {
+    ...prefs,
+    groups,
+    activeId: note.id,
+    tabs: [note.id],
+    folded: revealPath(prefs.folded, note.group),
+  };
+}
 
 // Requests and keyboard events are serialized in this renderer. Always compare
 // against the most recent keystroke, even before React's next frame or autosave.
@@ -42,17 +55,7 @@ export function useAgents({
     const first = !prefs.activeId;
     const next = {
       notes: previous ? notes.map((n) => (n === previous ? note : n)) : [note, ...notes],
-      prefs: previous
-        ? prefs
-        : {
-            ...prefs,
-            groups: prefs.groups.includes(note.group) ? prefs.groups : [...prefs.groups, note.group],
-            ...(first && {
-              activeId: note.id,
-              tabs: [note.id],
-              folded: prefs.folded.filter((group) => group !== note.group),
-            }),
-          },
+      prefs: previous ? prefs : prefsAfterCreate(prefs, note),
     };
     // Persist pending user changes and the new operation together, using the
     // vault's existing conflict checks. Failed writes never enter the editor.
@@ -83,8 +86,6 @@ export function useAgents({
       const current = latest.current;
       const prefs = { ...current.prefs, agentAccess: access, agentProject: project };
       if (removing.current) fail("BUSY", "Дождитесь завершения удаления.");
-      if (project && !prefs.groups.includes(project))
-        fail("FORBIDDEN", "Разрешённая папка больше не существует. Проверьте настройки доступа.");
       const view = editor.current;
       let selection = null;
       if (name === "get_selection" && !tool && view) {
@@ -97,7 +98,7 @@ export function useAgents({
         selection,
       );
       if (note) {
-        if (access !== "write" || (project && note.group !== project))
+        if (access !== "write" || (project && !inGroup(note.group, project)))
           fail("FORBIDDEN", "Нет доступа к записи в эту папку.");
         const previous = current.notes.find((n) => n.id === note.id);
         commit(note, previous);

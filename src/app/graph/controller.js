@@ -95,9 +95,9 @@ export function mountGraph(el, initial, events) {
         button.className = "graph-node";
         button.type = "button";
         button.dataset.id = p.id;
-        button.setAttribute("aria-label", p.node.name);
+        button.setAttribute("aria-label", p.node.label);
         const label = document.createElement("span");
-        label.textContent = p.node.name;
+        label.textContent = p.node.label;
         button.appendChild(label);
         labels.appendChild(button);
         buttons.set(p.id, button);

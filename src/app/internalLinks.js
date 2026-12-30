@@ -9,6 +9,29 @@ export function wikiBase(target) {
   return target.split("#", 1)[0].trim();
 }
 
+// Completion and graph connections use the same address. Keep unique titles
+// portable, and qualify duplicates only when the path identifies one note.
+export function* wikiTargets(notes, qualify = false) {
+  const targets = [],
+    names = new Map(),
+    paths = new Map();
+  for (const note of notes) {
+    const name = title(note);
+    const path = note.group ? note.group + "/" + name : name;
+    const key = nameKey(name),
+      pathKey = nameKey(path);
+    names.set(key, (names.get(key) ?? 0) + 1);
+    paths.set(pathKey, (paths.get(pathKey) ?? 0) + 1);
+    targets.push({ note, name, path, key, pathKey });
+  }
+  for (const { note, name, path, key, pathKey } of targets) {
+    const address = qualify || names.get(key) > 1 ? path : name;
+    // An exact title can itself look like a qualified path.
+    const ambiguous = address !== name && (paths.get(pathKey) > 1 || names.has(pathKey));
+    yield { note, name, address, pathKey, ambiguous };
+  }
+}
+
 // A label can contain a URL of its own. Only the URL after "](" is
 // the destination of an inline Markdown link.
 export function inlineDestination(node) {
@@ -32,20 +55,22 @@ export function markdownLink(value) {
   if (/^(?:\/|[a-z][\w+.-]*:)|[\\\x00-\x1f]/i.test(decoded)) return null;
   const parts = decoded.split("/");
   const file = parts.pop();
-  if (!/^.+\.md$/i.test(file)) return null;
+  if (!/^.+\.md$/i.test(file) || parts.includes("")) return null;
+  return { kind: "markdown", folders: parts, target: file.slice(0, -3) };
+}
 
-  // The workspace has one folder level. null denotes the source folder.
-  const folders = [null];
+function relativeGroup(group, parts) {
+  if (!parts.length) return group;
+  const folders = group.split("/");
   for (const part of parts) {
+    if (!part) return;
     if (part === ".") continue;
     if (part === "..") {
-      if (!folders.length) return null;
+      if (!folders.length) return; // Cannot leave the workspace and re-enter it.
       folders.pop();
-    } else if (part) folders.push(part);
-    else return null;
+    } else folders.push(nameKey(part));
   }
-  if (folders.length !== 1) return null;
-  return { kind: "markdown", group: folders[0], target: file.slice(0, -3) };
+  if (folders.length) return folders.join("/");
 }
 
 // Build once per visible collection, never scan the notes for each link.
@@ -55,31 +80,52 @@ export function createLinkResolver(notes, getName = title) {
     origins = new Map();
   for (const note of notes) {
     const key = nameKey(getName(note));
-    const folder = nameKey(note.group) + "/";
-    const path = folder + key;
-    origins.set(note, { folder, path });
-    if (!byTitle.has(key)) byTitle.set(key, note);
+    const folder = nameKey(note.group);
+    const path = folder + "/" + key;
+    origins.set(note, { folder, key, path });
+    if (!byTitle.has(key)) byTitle.set(key, new Map());
+    const matches = byTitle.get(key);
+    if (!matches.has(folder)) matches.set(folder, note);
     if (!byPath.has(path)) byPath.set(path, note);
   }
 
   return (source, link) => {
-    const { folder, path: own } = origins.get(source);
+    const { folder, key: own, path } = origins.get(source);
     // A reference to the source itself stays local even for duplicate paths.
-    const atPath = (path) => (path === own ? source : byPath.get(path));
+    const inFolder = (group, key) =>
+      group === folder && key === own ? source : byTitle.get(key)?.get(group);
     if (link.kind === "markdown") {
-      const base = link.group === null ? folder : nameKey(link.group) + "/";
-      return atPath(base + nameKey(link.target));
+      return inFolder(relativeGroup(folder, link.folders), nameKey(link.target));
     }
 
     // A literal title such as "C#" or "A/B" wins over section/path syntax.
-    // Prefer a local duplicate, then the first visible match in workspace order.
-    const lookup = (key) => atPath(folder + key) ?? byTitle.get(key) ?? atPath(key);
+    // Keep local title lookup separate: a child folder must not shadow a
+    // workspace-qualified path when both start with the same segment.
+    const lookup = (key) => {
+      const matches = byTitle.get(key);
+      if (matches) return inFolder(folder, key) ?? matches.values().next().value;
+      if (key.startsWith("./") || key.startsWith("../")) {
+        const parts = key.split("/");
+        const name = parts.pop();
+        return inFolder(relativeGroup(folder, parts), name);
+      }
+      return key === path ? source : byPath.get(key);
+    };
     const key = nameKey(link.target);
-    const base = wikiBase(key);
-    return (
-      lookup(key) ??
+    const exact = lookup(key);
+    if (exact) return exact;
+    const withExtension = (base) =>
       (base !== key ? lookup(base) : undefined) ??
-      (base.endsWith(".md") ? lookup(base.slice(0, -3)) : undefined)
-    );
+      (base.endsWith(".md") ? lookup(base.slice(0, -3)) : undefined);
+    // A folder may contain '#'. Try the section after the filename before
+    // treating a slash in a section title as part of the path.
+    const slash = key.lastIndexOf("/");
+    const hash = key.indexOf("#");
+    if (hash >= 0 && hash < slash) {
+      const section = key.indexOf("#", slash + 1);
+      const found = withExtension(section < 0 ? key : key.slice(0, section).trimEnd());
+      if (found) return found;
+    }
+    return withExtension(wikiBase(key));
   };
 }

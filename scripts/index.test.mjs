@@ -18,7 +18,7 @@ test("index real titles and task offsets while skipping code, escaped syntax and
 test("index Markdown-only links and invalidate cached targets on edits", () => {
   const note = { text: '[метка](../Мои%20заметки/План%20А.md#Сегодня "Подсказка")' };
   const scan = indexNote(note);
-  assert.deepEqual(scan.links, [{ kind: "markdown", group: "Мои заметки", target: "План А" }]);
+  assert.deepEqual(scan.links, [{ kind: "markdown", folders: ["..", "Мои заметки"], target: "План А" }]);
   assert.equal(indexNote(note), scan);
   note.text = "[текст](Файл%zz.md)";
   assert.deepEqual(indexNote(note).links, []);
@@ -45,7 +45,7 @@ test("ignore both link forms in code, images, escapes and math without shifting 
   ].join("\r\n");
   const { links, markers } = indexNote({ text });
   assert.deepEqual(links, [
-    { kind: "markdown", group: null, target: "B" },
+    { kind: "markdown", folders: [], target: "B" },
     { kind: "wiki", target: "C#раздел" },
   ]);
   assert.equal(markers.length, 1);

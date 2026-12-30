@@ -1,5 +1,15 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { exampleWorkspace, nameKey, title, titleEdit, withTitle } from "./model";
+import {
+  exampleWorkspace,
+  inGroup,
+  joinGroup,
+  nameKey,
+  parentGroup,
+  title,
+  titleEdit,
+  withTitle,
+} from "./model";
+import { moveDestination, planFolder, revealPath } from "./folders";
 import { createLinkResolver, wikiBase } from "./internalLinks";
 
 import { documentFields, projectTasksText } from "./documents";
@@ -42,6 +52,7 @@ export function useWorkspace(initial, startTool = null) {
   const viewports = useRef(new Map());
   const editor = useRef(),
     pendingFocus = useRef(null);
+  const revealFolder = useRef(null);
   const { prefs } = data;
   // Archive membership lives in the index. Keep every Markdown file in the save snapshot.
   const archived = useMemo(() => new Set(prefs.archived), [prefs.archived]);
@@ -99,9 +110,11 @@ export function useWorkspace(initial, startTool = null) {
       frame.current = 0;
       setData(latest.current);
     }
+    return persist(latest.current);
+  }
+  function persist(current) {
     if (!window.ordn) return true;
     try {
-      const current = latest.current;
       const result = window.ordn.patch
         ? window.ordn.patch(patchSince(acknowledged.current, current))
         : window.ordn.save(current);
@@ -138,7 +151,13 @@ export function useWorkspace(initial, startTool = null) {
     remember(startHistory(sample.prefs.activeId));
     update({
       notes: sample.notes,
-      prefs: { ...sample.prefs, numbers: prefs.numbers, size: prefs.size, source: prefs.source },
+      prefs: {
+        ...sample.prefs,
+        groups: [...new Set([...prefs.groups, ...sample.prefs.groups])],
+        numbers: prefs.numbers,
+        size: prefs.size,
+        source: prefs.source,
+      },
     });
   }
   function change(id, text, typing = true) {
@@ -173,7 +192,7 @@ export function useWorkspace(initial, startTool = null) {
       prefs: {
         activeId: id,
         tabs: tabs.includes(id) ? tabs : [...tabs, id],
-        folded: prefs.folded.filter((f) => f !== target.group),
+        folded: revealPath(prefs.folded, target.group),
         groups: addGroup(prefs.groups, target.group),
         archived: options.restore ? prefs.archived.filter((key) => key !== id) : prefs.archived,
       },
@@ -265,21 +284,43 @@ export function useWorkspace(initial, startTool = null) {
     const changes = titleEdit(view.state.doc.toString(), name);
     view.dispatch({ changes, userEvent: "input.rename" });
   }
-  function move(id, group) {
-    if (!notes.some((n) => n.id === id)) return;
-    update({
-      notes: latest.current.notes.map((n) => (n.id === id ? { ...n, group } : n)),
-      prefs: { groups: addGroup(prefs.groups, group), folded: prefs.folded.filter((f) => f !== group) },
-    });
+  // Commit a structural change before displaying it. If the destination is
+  // unsafe or occupied on disk the user can still work in the original tree.
+  function applyFolderChange(next, reveal) {
+    if (!next || removing.current) return;
+    if (persist(next)) {
+      clearTimeout(pending.current);
+      cancelAnimationFrame(frame.current);
+      frame.current = 0;
+      latest.current = next;
+      revealFolder.current = reveal;
+      setData(next);
+    }
     hide();
   }
+  function move(id, group, newFolder = false) {
+    const current = latest.current;
+    const base = newFolder ? planFolder(current, null, group) : current;
+    if (!base?.prefs.groups.includes(group) || !notes.some((n) => n.id === id)) return;
+    applyFolderChange(
+      {
+        notes: base.notes.map((n) => (n.id === id ? { ...n, group } : n)),
+        prefs: { ...base.prefs, folded: revealPath(base.prefs.folded, group) },
+      },
+      group,
+    );
+  }
+  function createSubfolder(parent, name) {
+    const path = joinGroup(parent, name);
+    applyFolderChange(planFolder(latest.current, null, path), path);
+  }
   function renameGroup(group, name) {
-    const replace = (f) => (f === group ? name : f);
-    update({
-      notes: latest.current.notes.map((n) => (n.group === group ? { ...n, group: name } : n)),
-      prefs: { groups: prefs.groups.map(replace), folded: prefs.folded.map(replace) },
-    });
-    hide();
+    const path = joinGroup(parentGroup(group), name);
+    applyFolderChange(planFolder(latest.current, group, path), path);
+  }
+  function moveGroup(group, parent) {
+    const path = moveDestination(latest.current.prefs.groups, group, parent);
+    if (path) applyFolderChange(planFolder(latest.current, group, path), path);
   }
   function archive(id) {
     const tabs = prefs.tabs.filter((t) => t !== id);
@@ -297,13 +338,13 @@ export function useWorkspace(initial, startTool = null) {
       archived: [id, ...prefs.archived],
       activeId,
       tabs,
-      folded: wasActive ? prefs.folded.filter((f) => f !== lookup(activeId)?.group) : prefs.folded,
+      folded: wasActive && activeId ? revealPath(prefs.folded, lookup(activeId).group) : prefs.folded,
     });
     hide();
   }
   function askRemoval(target) {
     const ids = latest.current.notes
-      .filter((n) => (target.id ? n.id === target.id : n.group === target.group))
+      .filter((n) => (target.id ? n.id === target.id : inGroup(n.group, target.group)))
       .map((n) => n.id);
     open({ type: "remove", target, ids, archivedCount: ids.filter((id) => archived.has(id)).length });
   }
@@ -526,6 +567,9 @@ export function useWorkspace(initial, startTool = null) {
     saving,
     examples,
     move,
+    moveGroup,
+    createSubfolder,
+    revealFolder,
     archive,
     askRemoval,
     remove,

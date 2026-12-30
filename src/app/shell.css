@@ -250,7 +250,7 @@
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.workbench .project + .project {
+.workbench nav > .project + .project {
   margin-top: 5px;
 }
 .group-title {
@@ -294,6 +294,44 @@
   color: #a7c7ea;
 }
 /* The comparison gallery shares the shell but has its own static tree. */
+.file-tree {
+  --guide: color-mix(in srgb, var(--dim) 34%, transparent);
+}
+.file-tree .branches {
+  position: relative;
+  padding-left: 17px;
+}
+.file-tree .branches::before {
+  content: "";
+  position: absolute;
+  left: 12px;
+  top: -2px;
+  bottom: 0;
+  width: 1px;
+  background: var(--guide);
+  pointer-events: none;
+}
+.file-tree .branches.last::before {
+  bottom: var(--tail);
+}
+.file-tree .branches .project {
+  min-width: 154px;
+}
+.file-tree .branches .group-title::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  width: 5px;
+  height: 1px;
+  background: var(--guide);
+  pointer-events: none;
+}
+.file-tree .branches .group-title button:first-child {
+  font-size: 13.5px;
+  font-weight: 525;
+  gap: 7px;
+}
 .file-tree .group-title {
   position: relative;
 }
@@ -313,7 +351,6 @@
   pointer-events: none;
 }
 .file-tree .nested {
-  --guide: color-mix(in srgb, var(--dim) 34%, transparent);
   position: relative;
   padding-left: 23px;
 }
@@ -531,13 +568,20 @@
   width: 24px;
   color: inherit;
 }
-.crumb .path {
-  gap: 6px;
+.crumb .folder-path {
+  gap: 2px;
   margin: 0 1px 0 9px;
+  padding-left: 5px;
+  max-width: 48%;
+  overflow: auto hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+.crumb .path {
+  flex: none;
+  max-width: 190px;
   border-radius: 4px;
   padding: 3px 5px;
-  max-width: 35%;
-  flex-shrink: 0;
 }
 .crumb > span {
   margin-left: 5px;
@@ -792,7 +836,13 @@
   width: 395px;
   padding: 20px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
+}
+.create .parent-path {
+  color: var(--dim);
+  margin: -7px 0 -4px;
+  font-size: 13px;
 }
 .popover.create input {
   padding: 8px 10px;
@@ -923,10 +973,11 @@
 .archive svg {
   color: var(--dim);
 }
-.workbench .project.dropping .group-title {
+.workbench .file-tree .dropping {
   color: var(--text);
   background: var(--sel);
   outline: 1px solid var(--accent);
+  border-radius: 6px;
 }
 .workbench .group-title .plus {
   width: 24px;

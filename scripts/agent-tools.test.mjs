@@ -54,7 +54,7 @@ test("ordn accepts flags or JSON, keeps exact Markdown and prints the result alo
     "--query",
     "123",
     "--project",
-    "Мои планы",
+    "Мои планы/Год/Июнь",
     "--limit=5",
     "--offset",
     "0",
@@ -63,7 +63,7 @@ test("ordn accepts flags or JSON, keeps exact Markdown and prints the result alo
   assert.equal(search.stderr, "");
   assert.deepEqual(JSON.parse(search.stdout), {
     tool: "search_notes",
-    args: { query: "123", project: "Мои планы", limit: 5, offset: 0 },
+    args: { query: "123", project: "Мои планы/Год/Июнь", limit: 5, offset: 0 },
     revision: "r2",
   });
   const edit = { id: "n", revision: "r1", oldText: "  - [ ] Дело\r\n", newText: "  - [x] Дело\r\n" };
@@ -81,6 +81,8 @@ test("ordn rejects invalid calls before reaching the app and forwards socket err
     [["read_note", "--id", "n", "--fromLine", "3", "--toLine", "2"]],
     [["list_notes", "--limit", "3.2"]],
     [["list_notes", "--limit", "101"]],
+    [["list_notes", "--project", "Проект/../Сосед"]],
+    [["create_note", "--project", "Проект//План", "--title", "X"]],
     [["search_notes", "--query", "  "]],
     [["get_tasks", "--status", "all", "--status", "open"]],
     [["append_note", "--id", "n", "--text", "Нет ревизии"]],
@@ -132,13 +134,14 @@ test("MCP stdio exposes the strict tool set, applies defaults and reports confli
   const invoke = (name, args = {}) => client.callTool({ name, arguments: args });
   assert.equal((await invoke("status", { unexpected: true })).isError, true);
   assert.equal((await invoke("read_note", { id: "n", fromLine: 0 })).isError, true);
+  assert.equal((await invoke("get_tasks", { project: "Проект/.скрытая" })).isError, true);
   const task = { id: "n", revision: "r1", line: 4, status: "open" };
   assert.equal((await invoke("set_task_status", task)).isError, true);
   assert.equal(calls.length, 0);
 
   assert.equal((await invoke("status")).structuredContent.tool, "status");
   assert.deepEqual((await invoke("get_tasks")).structuredContent.args, { status: "open" });
-  const create = { project: "Проект", title: "Заметка" };
+  const create = { project: "Проект/Идеи/На потом", title: "Заметка" };
   const result = await invoke("create_note", create);
   assert.deepEqual(result.structuredContent, {
     tool: "create_note",

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bot, Check, Copy, Folder, RotateCcw, X } from "lucide-react";
 import { useDesk, Button } from "./ui";
+import { folderOptions } from "./folders";
 
 const accessModes = [
   ["off", "Выключен"],
@@ -77,6 +78,7 @@ export function AgentPanel() {
         <span className="space" />
         <select
           aria-label="Доступный проект"
+          title={project || "Все проекты"}
           value={project}
           disabled={busy || !status}
           onChange={(e) => configure({ access: status.access, project: e.target.value })}
@@ -87,16 +89,17 @@ export function AgentPanel() {
               {project} · недоступен
             </option>
           )}
-          {prefs.groups.map((group) => (
+          {folderOptions(prefs.groups).map((group) => (
             <option key={group} value={group}>
               {group}
             </option>
           ))}
         </select>
       </label>
+      <p>Доступ к выбранной папке распространяется на все её подпапки.</p>
       <p>
         {status?.access === "write"
-          ? "Агенты видят заметки и выделенный текст, могут создавать и править записи, менять статусы задач. Удаление файлов недоступно."
+          ? "Агенты видят заметки и выделенный текст, могут создавать подпапки, добавлять и править записи, менять статусы задач. Удаление файлов недоступно."
           : status?.access === "read"
             ? "Агенты могут искать и читать заметки, задачи, связи и выделенный текст в выбранных проектах."
             : "Включи доступ, чтобы работать с заметками из T3 Code или терминала."}

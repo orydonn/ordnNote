@@ -70,6 +70,58 @@ test("relative Markdown resolves from the source folder only and decodes each UR
   assert.deepEqual(outgoing(notes), ["b", "d", "h"]);
 });
 
+test("resolve relative Markdown at the current depth, including children, siblings and other projects", () => {
+  const source = note(
+    "a",
+    "Старт",
+    "Проект/Отдел/Планы",
+    [
+      "[1](Черновики/Ещё/План.md) [2](.././План.md) [3](../../План.md)",
+      "[4](../Идеи%20А/План.md#Шаги) [5](../../../Дом/Дети/План.md)",
+      "[6](Временная/.././План.md) [7](../../../../Дом/Дети/Нет.md)",
+    ].join("\n"),
+  );
+  const notes = [
+    source,
+    note("child", "План", "Проект/Отдел/Планы/Черновики/Ещё"),
+    note("parent", "План", "Проект/Отдел"),
+    note("root", "План"),
+    note("sibling", "План", "Проект/Отдел/Идеи А"),
+    note("away", "План", "Дом/Дети"),
+    note("local", "План", source.group),
+    note("escape", "Нет", "Дом/Дети"),
+    note("literal", "Черновики/Ещё/План", source.group),
+  ];
+  assert.deepEqual(outgoing(notes), ["child", "parent", "root", "sibling", "away", "local"]);
+  const cached = indexNote(source);
+  source.group = "Проект";
+  assert.equal(indexNote(source), cached);
+  assert.deepEqual(outgoing(notes), ["root"]);
+});
+
+test("qualified wiki paths cannot be shadowed by a local subfolder, short titles survive moves", () => {
+  const source = note(
+    "a",
+    "Старт",
+    "Дом/Дети",
+    "[[Проект/Идеи/План.md#Шаги|см.]] [[./Проект/Идеи/План]] [[../План]] [[Смета]]",
+  );
+  const target = note("unique", "Смета", "Дом/Дети");
+  const notes = [
+    source,
+    note("child", "План", "Дом/Дети/Проект/Идеи"),
+    note("full", "План", "Проект/Идеи"),
+    note("parent", "План", "Дом"),
+    target,
+  ];
+  assert.deepEqual(outgoing(notes), ["full", "child", "parent", "unique"]);
+  const original = source.text;
+  target.group = "Другой/Новый/Отдел";
+  source.group = "Архив";
+  assert.deepEqual(outgoing(notes), ["full", "unique"]);
+  assert.equal(source.text, original);
+});
+
 test("reject external, absolute, malformed and non-note URLs without guessing a title", () => {
   for (const url of [
     "https://example.test/План.md",
@@ -77,7 +129,7 @@ test("reject external, absolute, malformed and non-note URLs without guessing a 
     "mailto:План.md",
     "//example.test/План.md",
     "/Проект/План.md",
-    "../../Проект/План.md",
+    "Папка//План.md",
     "C:\\План.md",
     "%2FПлан.md",
     "План.md?raw=1",
@@ -88,6 +140,10 @@ test("reject external, absolute, malformed and non-note URLs without guessing a 
     ".md",
   ])
     assert.equal(markdownLink(url), null, url);
+  const source = note("a", "Старт");
+  const resolve = createLinkResolver([source, note("b", "План")]);
+  for (const url of ["../../Проект/План.md", "%2e%2e/../Проект/План.md", "../План.md"])
+    assert.equal(resolve(source, markdownLink(url)), undefined, url);
 });
 
 test("only explicit visible destinations create edges, with both directions and no self-loops", () => {
@@ -165,4 +221,10 @@ test("optional wiki extension respects an exact literal title first", () => {
   const targets = [note("b", "План", "Студия"), note("c", "Идея")];
   assert.deepEqual(outgoing([origin, ...targets]), ["b", "c"]);
   assert.deepEqual(outgoing([origin, ...targets, note("d", "Идея.md")]), ["b", "d"]);
+});
+
+test("a hash in a nested folder and a slash in a section keep their literal meaning", () => {
+  const origin = note("a", "Старт", "Дом", "[[Проект/C#/План.md#Шаги]] [[Смета#Стены/пол]]");
+  const notes = [origin, note("b", "План", "Проект/C#"), note("c", "Смета"), note("d", "Проект/C")];
+  assert.deepEqual(outgoing(notes), ["b", "c"]);
 });

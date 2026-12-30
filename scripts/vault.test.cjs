@@ -543,3 +543,295 @@ test("rollback failure preserves backups, restores other notes and reports the r
   assert.throws(() => vault.patch({ notes: edits }), /вне приложения/);
   assert.deepEqual(JSON.parse(read(index)).prefs, state(a, b).prefs);
 });
+
+test("commits materialize empty folders and apply the byte limit per path component", (t) => {
+  const { root, vault, index } = fixture(t);
+  const old = { notes: [], prefs: { groups: ["Пустая"] } };
+  fs.writeFileSync(index, JSON.stringify(old));
+  assert.deepEqual(vault.load(), old);
+  assert.ok(!fs.existsSync(path.join(root, "Пустая")));
+  vault.patch({ notes: [] });
+  assert.deepEqual(fs.readdirSync(path.join(root, "Пустая")), []);
+
+  const long = "я".repeat(110);
+  const group = [long, long, ...Array(12).fill("Ещё")].join("/");
+  const row = { ...note(), group };
+  const prefs = { groups: ["Пустая", group, group + "/Свет.md", group + "/Черновики/Позже"] };
+  vault.patch({ notes: [row], order: ["a"], prefs });
+  assert.deepEqual(fs.readdirSync(path.join(root, group, "Свет.md")), []);
+  assert.deepEqual(fs.readdirSync(path.join(root, group, "Черновики/Позже")), []);
+  assert.equal(read(path.join(root, group, "Свет (2).md")), row.text);
+  assert.deepEqual(createVault(root).load(), { notes: [row], prefs });
+});
+
+test("paths in notes, preferences, removal requests and disk indexes reject unsafe components", async (t) => {
+  const { vault, root, index } = fixture(t);
+  const initial = state(note());
+  vault.save(initial);
+  const raw = read(index);
+  const saved = JSON.parse(raw);
+  const request = { target: { id: "a" }, ids: ["a"], permanent: true };
+  for (const group of [
+    "/a",
+    "a/",
+    "a//b",
+    "a/ /b",
+    "a/./b",
+    "a/../b",
+    "a/.hidden/b",
+    "a/b:c",
+    "a/b\\c",
+    "a/b\0c",
+    "a/\ud800/b",
+    "a/" + "я".repeat(110) + "b/c",
+    null,
+  ]) {
+    const prefs = { groups: ["Новая", group] };
+    assert.throws(() => vault.patch({ notes: [{ ...note(), group }] }));
+    assert.throws(() => vault.patch({ notes: [], prefs }));
+    await assert.rejects(vault.remove({ ...request, prefs }));
+    await assert.rejects(vault.remove({ ...request, target: { group }, ids: [], prefs: {} }));
+    assert.equal(read(index), raw);
+    for (const bad of [
+      { ...saved, prefs },
+      { ...saved, notes: [{ ...saved.notes[0], group }] },
+    ]) {
+      fs.writeFileSync(index, JSON.stringify(bad));
+      assert.throws(() => createVault(root).load());
+    }
+    fs.writeFileSync(index, raw);
+  }
+  assert.throws(() => vault.patch({ notes: [], prefs: { groups: "a/b" } }));
+  assert.ok(!fs.existsSync(path.join(root, "Новая")));
+  assert.deepEqual(createVault(root).load(), initial);
+});
+
+const branch = "Студия/План";
+const peer = { ...note("peer"), group: branch + " 2" };
+function tree(folder = branch) {
+  const notes = [
+    { ...note(), group: folder },
+    { ...kanban, group: folder + "/Работа" },
+    { ...canvas, group: folder + "/Работа/Схемы" },
+    peer,
+  ];
+  const groups = ["Студия", folder, notes[1].group, notes[2].group, folder + "/Пустая", peer.group];
+  return { notes, prefs: { groups, archived: [canvas.id] } };
+}
+const removeBranch = {
+  target: { group: branch },
+  ids: ["c", "k", "a"],
+  prefs: { groups: ["Студия", peer.group], archived: [] },
+};
+
+test("a branch patch moves documents and empty folders, and rolls back only newly created paths", (t) => {
+  const { root, index, vault } = fixture(t);
+  const initial = tree();
+  vault.save(initial);
+  const before = path.join(root, branch);
+  fs.mkdirSync(path.join(before, "Чужая"));
+  const extra = path.join(before, "Работа/Сторонний.md");
+  fs.writeFileSync(extra, "external");
+
+  const moved = tree("Проекты/Архив/Свет");
+  moved.prefs.groups.unshift("Проекты", "Проекты/Архив");
+  const after = path.join(root, moved.notes[0].group);
+  const patch = { notes: moved.notes.slice(0, 3), prefs: moved.prefs };
+  fs.mkdirSync(path.join(root, "Проекты"));
+  const rename = fs.renameSync;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    if (to === index) throw new Error("Cannot publish");
+    rename(from, to);
+  });
+  assert.throws(() => vault.patch(patch), /Cannot publish/);
+  t.mock.restoreAll();
+  assert.deepEqual(fs.readdirSync(path.join(root, "Проекты")), []);
+  assert.deepEqual(fs.readdirSync(path.join(before, "Пустая")), []);
+  assert.deepEqual(createVault(root).load(), initial);
+
+  vault.patch(patch);
+  assert.equal(read(extra), "external");
+  assert.deepEqual(fs.readdirSync(before).sort(), ["Работа", "Чужая"]);
+  assert.deepEqual(fs.readdirSync(path.join(before, "Работа")), ["Сторонний.md"]);
+  assert.deepEqual(fs.readdirSync(path.join(after, "Пустая")), []);
+  assert.equal(read(path.join(after, "Свет.md")), note().text);
+  assert.equal(read(path.join(after, "Работа/Свет.md")), kanban.text);
+  assert.equal(read(path.join(after, "Работа/Схемы/Свет.excalidraw")), canvas.drawing);
+  assert.deepEqual(createVault(root).load(), moved);
+
+  const renamed = tree("Съёмки");
+  vault.patch(renamed);
+  assert.ok(!fs.existsSync(path.join(root, "Проекты")));
+  assert.deepEqual(createVault(root).load(), renamed);
+});
+
+for (const permanent of [false, true]) {
+  test(`removing a nested branch requires every ID and preserves siblings and foreign paths (permanent=${permanent})`, async (t) => {
+    const { vault, root, temp } = fixture(t);
+    const initial = tree();
+    vault.save(initial);
+    const dir = path.join(root, branch);
+    const external = path.join(dir, "Работа/Сторонний.md");
+    fs.writeFileSync(external, "external");
+    fs.mkdirSync(path.join(dir, "Чужая"));
+    const trash = path.join(temp, "trash");
+    const trashItem = t.mock.fn(async (item) => {
+      assert.equal(path.basename(item), "План");
+      fs.renameSync(item, trash);
+    });
+    const request = { ...removeBranch, permanent };
+    for (const ids of [["a"], ["a", "k"], ["a", , "k"], ["a", "k", "k"], ["a", "c", "k", "peer"]])
+      await assert.rejects(vault.remove({ ...request, ids }, trashItem), /Состав/);
+    await assert.rejects(vault.remove({ ...request, prefs: initial.prefs }, trashItem), /осталась/);
+    assert.deepEqual(createVault(root).load(), initial);
+    assert.equal(trashItem.mock.callCount(), 0);
+
+    await vault.remove(request, trashItem);
+    assert.equal(trashItem.mock.callCount(), permanent ? 0 : 1);
+    if (!permanent) {
+      assert.deepEqual(fs.readdirSync(trash).sort(), ["Пустая", "Работа", "Свет.md"]);
+      assert.deepEqual(fs.readdirSync(path.join(trash, "Пустая")), []);
+      assert.deepEqual(fs.readdirSync(path.join(trash, "Работа")).sort(), ["Свет.md", "Схемы"]);
+      assert.equal(read(path.join(trash, "Свет.md")), note().text);
+      assert.equal(read(path.join(trash, "Работа/Свет.md")), kanban.text);
+      assert.equal(read(path.join(trash, "Работа/Схемы/Свет.excalidraw")), canvas.drawing);
+    }
+    assert.equal(read(external), "external");
+    assert.deepEqual(fs.readdirSync(dir).sort(), ["Работа", "Чужая"]);
+    assert.deepEqual(fs.readdirSync(path.join(dir, "Работа")), ["Сторонний.md"]);
+    assert.deepEqual(createVault(root).load(), { notes: [peer], prefs: request.prefs });
+  });
+}
+
+test("an empty branch reaches Trash with its known descendants, leaving its parent in place", async (t) => {
+  const { root, vault, temp, dir } = fixture(t);
+  vault.save({ notes: [], prefs: { groups: ["Студия", branch, branch + "/Пустая/Ещё"] } });
+  const trash = path.join(temp, "trash");
+  const request = { target: { group: branch }, ids: [], prefs: { groups: ["Студия"] } };
+  await vault.remove(request, async (item) => fs.renameSync(item, trash));
+  assert.deepEqual(fs.readdirSync(path.join(trash, "Пустая/Ещё")), []);
+  assert.deepEqual(fs.readdirSync(dir), []);
+  assert.deepEqual(createVault(root).load(), { notes: [], prefs: request.prefs });
+});
+
+test("a failed permanent removal restores every level of a branch before a retry", async (t) => {
+  const { root, vault, index, dir } = fixture(t);
+  const initial = tree();
+  vault.save(initial);
+  const request = { ...removeBranch, permanent: true };
+  const rename = fs.renameSync;
+  t.mock.method(fs, "renameSync", (from, to) => {
+    if (to === index) throw new Error("Cannot publish");
+    rename(from, to);
+  });
+  await assert.rejects(vault.remove(request), /Cannot publish/);
+  t.mock.restoreAll();
+  assert.deepEqual(createVault(root).load(), initial);
+  assert.deepEqual(fs.readdirSync(path.join(root, branch, "Пустая")), []);
+  await vault.remove(request);
+  assert.deepEqual(fs.readdirSync(dir), ["План 2"]);
+  assert.deepEqual(createVault(root).load(), { notes: [peer], prefs: request.prefs });
+});
+
+test("an intermediate symlink blocks reads, writes and removal even when the leaf is a real directory", async (t) => {
+  const { root, vault, temp, index } = fixture(t);
+  const group = branch + "/Работа";
+  const row = { ...note(), group };
+  vault.save(state(row));
+  const raw = read(index);
+  const outside = path.join(temp, "outside");
+  const parent = path.join(root, branch);
+  fs.renameSync(parent, outside);
+  fs.symlinkSync(outside, parent);
+  const request = { target: { group }, ids: ["a"], prefs: {} };
+  const trashItem = t.mock.fn();
+  assert.throws(() => createVault(root).load(), /ссылкой/);
+  assert.throws(() => vault.patch({ notes: [{ ...row, text: "# Другое" }] }), /ссылкой/);
+  assert.throws(() => vault.patch({ notes: [], prefs: { groups: [group + "/Новая"] } }), /ссылкой/);
+  await assert.rejects(vault.remove(request, trashItem), /ссылкой/);
+  await assert.rejects(vault.remove({ ...request, permanent: true }), /ссылкой/);
+  assert.equal(trashItem.mock.callCount(), 0);
+  assert.equal(read(index), raw);
+  assert.deepEqual(fs.readdirSync(path.join(outside, "Работа")), ["Свет.md"]);
+  assert.equal(read(path.join(outside, "Работа/Свет.md")), row.text);
+});
+
+test("replacing an empty branch with a symlink during Trash cancels deletion of the project", async (t) => {
+  const { root, vault, temp, index } = fixture(t);
+  const row = note();
+  const prefs = { groups: ["Студия", branch, branch + "/Ещё"] };
+  vault.save({ notes: [row], prefs });
+  const raw = read(index);
+  const parent = path.join(root, branch);
+  const outside = path.join(temp, "outside");
+  await assert.rejects(
+    vault.remove({ target: { group: "Студия" }, ids: ["a"], prefs: {} }, async (item) => {
+      fs.renameSync(item, path.join(temp, "trash"));
+      fs.renameSync(parent, outside);
+      fs.symlinkSync(outside, parent);
+    }),
+    /ссылкой/,
+  );
+  assert.equal(read(index), raw);
+  assert.deepEqual(fs.readdirSync(path.join(outside, "Ещё")), []);
+  assert.throws(() => createVault(root).load(), /ссылкой/);
+  fs.unlinkSync(parent);
+  fs.renameSync(outside, parent);
+  assert.deepEqual(vault.load(), { notes: [row], prefs });
+});
+
+for (const action of ["patch", "remove"]) {
+  test(`empty folder cleanup after ${action} rechecks the parent even when the leaf inode matches`, async (t) => {
+    const { vault, root, index, temp } = fixture(t);
+    const child = branch + "/Ещё";
+    vault.save({ notes: [], prefs: { groups: ["Студия", branch, child] } });
+    const outside = path.join(temp, "outside");
+    const parent = path.join(root, branch);
+    const rename = fs.renameSync;
+    t.mock.method(console, "warn", () => {});
+    t.mock.method(fs, "renameSync", (from, to) => {
+      rename(from, to);
+      if (to === index) {
+        rename(parent, outside);
+        fs.symlinkSync(outside, parent);
+      }
+    });
+    const prefs = { groups: ["Студия"] };
+    if (action === "patch") vault.patch({ notes: [], prefs });
+    else await vault.remove({ target: { group: branch }, ids: [], prefs, permanent: true });
+    assert.ok(fs.lstatSync(parent).isSymbolicLink());
+    assert.deepEqual(fs.readdirSync(path.join(outside, "Ещё")), []);
+    assert.deepEqual(createVault(root).load(), { notes: [], prefs });
+  });
+}
+
+test("a case-only folder rename keeps filenames and empty descendants on either kind of volume", (t) => {
+  const { root, vault, dir } = fixture(t);
+  const initial = tree();
+  vault.save(initial);
+  const folder = "Студия/ПЛАН";
+  const renamed = tree(folder);
+  vault.patch(renamed);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ["ПЛАН", "План 2"]);
+  assert.equal(read(path.join(root, folder, "Свет.md")), note().text);
+  assert.deepEqual(fs.readdirSync(path.join(root, folder, "Пустая")), []);
+  assert.deepEqual(createVault(root).load(), renamed);
+});
+
+test("failed old-file cleanup cannot revert a folder move after the index has committed", (t) => {
+  const { root, vault, file } = fixture(t);
+  vault.save(state(note()));
+  const moved = { ...note(), group: "Дом/Студия" };
+  const unlink = fs.unlinkSync;
+  const warning = t.mock.method(console, "warn", () => {});
+  t.mock.method(fs, "unlinkSync", (target) => {
+    if (target === file) throw Object.assign(new Error("locked"), { code: "EBUSY" });
+    unlink(target);
+  });
+  vault.patch({ notes: [moved] });
+  assert.equal(warning.mock.callCount(), 1);
+  const changed = { ...moved, text: moved.text + "!" };
+  vault.patch({ notes: [changed] });
+  assert.equal(read(file), moved.text);
+  assert.deepEqual(createVault(root).load(), state(changed));
+});

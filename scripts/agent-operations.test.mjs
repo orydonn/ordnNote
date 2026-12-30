@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runAgentOperation } from "../src/app/agentOperations.js";
+import { prefsAfterCreate } from "../src/app/useAgents.js";
 
 const note = (id, text, group = "Проект", fields = {}) =>
   Object.freeze({ id, group, text, star: false, updated: 1, ...fields });
@@ -81,6 +82,109 @@ test("scope and archive apply before lookup, counts, filters, search, selection 
     denied(all, "get_tasks", { id: "a", project: "Другой" }, "NOT_FOUND");
     denied(all, "read_note", { id: "archive" }, "NOT_FOUND");
   }
+});
+
+test("nested scopes and explicit folder filters include descendants only at path boundaries", () => {
+  const scope = "Проект/План";
+  const child = scope + "/Июнь";
+  const leaf = child + "/Неделя";
+  const empty = child + "/Пусто";
+  const neighbor = scope + "ы";
+  const groups = ["Проект", scope, child, leaf, empty, child + " 2", neighbor];
+  const notes = [
+    note("root", "# Проект\n- [ ] Дело", "Проект"),
+    note("plan", "# План\n- [ ] Дело [[Неделя]]", scope),
+    note("june", "# Июнь\n- [ ] Дело", child),
+    note("week", "# Неделя\n- [ ] Дело [[План]] [[Сосед]]", leaf),
+    note("other", "# Второй\n- [ ] Дело", child + " 2"),
+    note("outside", "# Сосед\n- [ ] Дело [[Неделя]]", neighbor),
+    note("archive", "# Архив\n- [ ] Дело", leaf),
+  ];
+  const data = workspace({ agentProject: scope, groups, activeId: "week" }, notes);
+  assert.deepEqual(read(data, "list_projects").items, [
+    { project: scope, count: 4 },
+    { project: child, count: 2 },
+    { project: leaf, count: 1 },
+    { project: empty, count: 0 },
+    { project: child + " 2", count: 1 },
+  ]);
+  const all = workspace({ agentProject: "", groups }, notes);
+  assert.deepEqual(read(all, "list_projects").items[0], { project: "Проект", count: 6 });
+  for (const tool of ["list_notes", "search_notes", "get_tasks"]) {
+    const args = tool === "search_notes" ? { query: "Дело" } : {};
+    assert.deepEqual(ids(read(data, tool, args).items), ["plan", "june", "week", "other"]);
+    for (const source of [data, all])
+      assert.deepEqual(ids(read(source, tool, { ...args, project: child }).items), ["june", "week"]);
+    denied(data, tool, { ...args, project: neighbor }, "FORBIDDEN");
+    denied(data, tool, { ...args, project: "Проект" }, "FORBIDDEN");
+  }
+  denied(data, "get_tasks", { project: child, id: "other" }, "NOT_FOUND");
+  const graph = read(data, "get_links", { id: "week" });
+  assert.deepEqual(ids(graph.incoming), ["plan"]);
+  assert.deepEqual(ids(graph.outgoing), ["plan"]);
+  const { id, revision, project } = read(data, "get_active_note");
+  assert.equal(project, leaf);
+  const selection = { text: "Неделя", from: 2, to: 8 };
+  assert.equal(read(data, "get_selection", {}, selection).project, leaf);
+  for (const [tool, fields] of [
+    ["append_note", { text: "Ещё" }],
+    ["edit_note", { oldText: "Дело", newText: "Задача" }],
+    ["set_task_status", { line: 2, status: "done" }],
+  ]) {
+    const changed = run(data, tool, { id, revision, ...fields }).note;
+    assert.equal(changed.group, leaf);
+    assert.notEqual(changed.text, read(data, "read_note", { id }).text);
+    denied(data, tool, { id: "outside", revision, ...fields }, "NOT_FOUND");
+  }
+});
+
+test("a missing or renamed scope cannot be restored by creating a descendant", () => {
+  const scope = "Проект/План";
+  for (const groups of [["Проект"], ["Проект", "Проект/план"], ["Проект", scope + "/Неделя"]]) {
+    const data = workspace({ groups, agentProject: scope }, [note("a", "# План", scope + "/Неделя")]);
+    denied(data, "list_projects", {}, "FORBIDDEN");
+    denied(data, "read_note", { id: "a" }, "FORBIDDEN");
+    denied(data, "create_note", { project: scope + "/День", title: "X" }, "FORBIDDEN");
+  }
+});
+
+test("creating a nested note adds missing parents in order and reveals only the first active note", () => {
+  const scope = "Проект/Год";
+  const project = scope + "/Июнь/Неделя";
+  const groups = ["Проект", scope, scope + " 2"];
+  const folded = ["Проект", scope, scope + " 2"];
+  const data = workspace({ agentProject: scope, activeId: null, tabs: [], groups, folded }, []);
+  const first = run(data, "create_note", { project, title: "План" }).note;
+  const prefs = prefsAfterCreate(data.prefs, first);
+  assert.deepEqual(prefs.groups, ["Проект", scope, scope + " 2", scope + "/Июнь", project]);
+  assert.deepEqual(prefs.folded, [scope + " 2"]);
+  assert.equal(prefs.activeId, first.id);
+  assert.deepEqual(prefs.tabs, [first.id]);
+  const next = run({ prefs, notes: [first] }, "create_note", { project, title: "Итоги" }).note;
+  assert.deepEqual(prefsAfterCreate(prefs, next), prefs);
+  assert.deepEqual(data.prefs.groups, ["Проект", scope, scope + " 2"]);
+});
+
+test("create validates every folder and detects case and NFC aliases at any level", () => {
+  const groups = ["Проект", "Проект/Йога", "Проект/Йога/План", "Другой", "Другой/дела"];
+  const data = workspace({ groups }, []);
+  const create = (project) => run(data, "create_note", { project, title: "X" });
+  const path = "Проект/Йога/Дела/Неделя";
+  assert.equal(create(path).note.group, path);
+  assert.equal(create("Проект/Йога/План").result.project, "Проект/Йога/План");
+  for (const project of ["Проект/йога/День", "Проект/И\u0306ога/План", "Проект/Йога/ПЛАН"])
+    denied(data, "create_note", { project, title: "X" }, "CONFLICT");
+  const unrestricted = workspace({ groups, agentProject: "" }, []);
+  denied(unrestricted, "create_note", { project: "проЕкт/Новый", title: "X" }, "CONFLICT");
+  for (const project of ["проект/Папка", "Проекты/Папка", "Другой/Папка"])
+    denied(data, "create_note", { project, title: "X" }, "FORBIDDEN");
+  for (const part of ["", ".", "..", ".служебная", " ", "а:b", "а\\б", "а\nб", "\uD800", "я".repeat(111)]) {
+    const project = "Проект/" + part + "/Новый";
+    denied(data, "create_note", { project, title: "X" }, "INVALID_ARGUMENTS");
+    denied(data, "list_notes", { project }, "INVALID_ARGUMENTS");
+    denied(workspace({ groups: [project], agentProject: project }), "list_notes", {}, "FORBIDDEN");
+  }
+  denied(data, "create_note", { project: "Проект/ Имя/План", title: "X" }, "INVALID_ARGUMENTS");
 });
 
 test("metadata, search snippets and pagination expose only bounded plain fields", () => {

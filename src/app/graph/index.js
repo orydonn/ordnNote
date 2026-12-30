@@ -1,5 +1,5 @@
-import { createLinkResolver } from "../internalLinks.js";
-import { nameKey, title } from "../model.js";
+import { createLinkResolver, wikiTargets } from "../internalLinks.js";
+import { nameKey } from "../model.js";
 import { indexNote } from "../noteIndex.js";
 
 // A dropped card is an explicit link by immutable document ID. A broken
@@ -25,17 +25,17 @@ function cardTargets(note) {
 export function buildGraph(notes) {
   const byId = new Map(),
     groups = new Map();
-  for (const note of notes) {
+  for (const { note, name, address, pathKey, ambiguous } of wikiTargets(notes)) {
     const { id, group } = note;
-    const name = title(note),
-      key = nameKey(name);
     if (!groups.has(group)) groups.set(group, groups.size);
     byId.set(id, {
       id,
       name,
+      label: address,
+      ambiguous,
       group,
       color: groups.get(group),
-      search: key + "\n" + nameKey(group),
+      search: pathKey,
       incoming: new Set(),
       outgoing: new Set(),
       neighbors: new Set(),

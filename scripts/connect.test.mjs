@@ -92,6 +92,19 @@ test("literal titles keep their punctuation when the graph can resolve them", ()
   }
 });
 
+test("a connection selects the requested nested duplicate without changing existing relative links", () => {
+  const source = note("a", "# Начало\n\n[рядом](../Кухня/План.md)", "Проект/Этаж/Двери");
+  const local = note("b", "# План", "Проект/Этаж/Кухня");
+  const other = note("c", "# План", "Дом/Этаж/Кухня");
+  const notes = [source, local, other];
+  assert.throws(() => planConnection(notes, "a", "b"), /уже/);
+  const { text, link } = planConnection(notes, "a", "c");
+  assert.equal(link, "[[Дом/Этаж/Кухня/План]]");
+  assert.equal(text, source.text + "\n\n" + link);
+  const graph = buildGraph([{ ...source, text }, local, other]);
+  assert.deepEqual(graph.byId.get("a").outgoing, new Set(["b", "c"]));
+});
+
 test("unsafe or unrepresentable titles cannot inject links or turn into aliases", () => {
   for (const name of ["А|Б", "А[Б]", "А]] [[Б", "А\rБ", "Я".repeat(1100)]) {
     const notes = [note("a", "# Начало"), note("b", "# " + name), note("c", "# Б")];
