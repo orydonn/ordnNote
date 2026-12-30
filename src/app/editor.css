@@ -34,7 +34,7 @@
   min-height: 100%;
 }
 .editor-host .cm-line {
-  padding: 0 6px;
+  padding: var(--line-padding) 6px;
   overflow-wrap: anywhere;
   line-height: 1.67;
 }
@@ -53,9 +53,9 @@
   min-width: 43px;
 }
 .editor-host .cm-lineNumbers .cm-gutterElement {
-  font: 400 12.5px/1.2 var(--mono);
-  align-content: start;
-  padding: max(0px, calc((var(--fs) * 1.67 - 15px) / 2)) 16px 0 0;
+  font: 400 12.5px / calc(var(--fs) * 1.67) var(--mono);
+  /* CodeMirror also uses this rule for its zero-height width spacer. */
+  padding: 0 16px 0 0;
   letter-spacing: -0.03em;
 }
 .editor-host .cm-placeholder {
@@ -262,9 +262,6 @@
 .source .cm-content {
   padding-top: 19px;
 }
-.source .cm-line {
-  padding-block: 1px;
-}
 .source :is(.md-wiki, .md-url) {
   cursor: text;
 }
@@ -350,13 +347,6 @@
   }
 }
 
-.editor-host .cm-lineNumbers .cm-gutterElement:nth-child(2) {
-  align-content: center;
-  padding-top: 0;
-}
-.source .cm-lineNumbers .cm-gutterElement {
-  line-height: 1.35;
-}
 .editor-host .md-listmark .md-tick {
   color: var(--mint);
 }

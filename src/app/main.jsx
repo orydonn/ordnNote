@@ -752,10 +752,7 @@ function App({ initial }) {
   }, [api.notes]);
   return (
     <Desk.Provider value={api}>
-      <div
-        className={"workbench" + (window.ordn ? " native" : "") + (prefs.sidebar ? "" : " collapsed")}
-        style={{ "--fs": prefs.size + "px" }}
-      >
+      <div className={"workbench" + (window.ordn ? " native" : "") + (prefs.sidebar ? "" : " collapsed")}>
         {prefs.sidebar && <Sidebar />}
         <main className="pane">
           <Toolbar />
@@ -773,6 +770,7 @@ function App({ initial }) {
                 cache={cache}
                 source={prefs.source}
                 numbers={prefs.numbers}
+                size={prefs.size}
                 change={change}
                 visit={visit}
                 focusNew={focusNew}

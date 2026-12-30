@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef } from "react";
 import { EditorState, Compartment } from "@codemirror/state";
-import { EditorView, keymap, lineNumbers, placeholder } from "@codemirror/view";
+import { EditorView, keymap, lineNumbers, placeholder, ViewPlugin } from "@codemirror/view";
 import { closeCompletion } from "@codemirror/autocomplete";
 import { history, defaultKeymap, historyKeymap, indentWithTab } from "@codemirror/commands";
 import { search, searchKeymap } from "@codemirror/search";
@@ -13,6 +13,46 @@ import { plotExtension } from "./plotBlock";
 
 const mode = new Compartment(),
   gutter = new Compartment();
+
+// Changing a CodeMirror theme invalidates its cached row heights even when
+// the whole document fits in the editor and its outer size stays the same.
+const layouts = new Map();
+function editorLayout(source, size) {
+  const key = `${source}-${size}`;
+  if (!layouts.has(key)) {
+    const theme = EditorView.theme({
+      "&": { "--fs": size + "px", "--line-padding": source ? "1px" : "0px" },
+    });
+    layouts.set(key, [sourceMode.of(source), theme]);
+  }
+  return layouts.get(key);
+}
+
+// A gutter cell spans the entire wrapped paragraph. Center its number on the
+// first visual row, including any top padding added by the Markdown style.
+const measureNumbers = {
+  read(view) {
+    const rows = [];
+    for (const cell of view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement")) {
+      if (cell.style.visibility === "hidden") continue;
+      const { from } = view.state.doc.line(Number(cell.textContent));
+      const { node } = view.domAtPos(from);
+      const line = (node.nodeType === Node.TEXT_NODE ? node.parentElement : node).closest(".cm-line");
+      if (!line) continue;
+      const style = getComputedStyle(line);
+      rows.push([cell, parseFloat(style.lineHeight) + 2 * parseFloat(style.paddingTop)]);
+    }
+    return rows;
+  },
+  write(rows) {
+    for (const [cell, height] of rows) cell.style.lineHeight = height + "px";
+  },
+};
+const numbered = [
+  lineNumbers(),
+  ViewPlugin.define((view) => ({ docViewUpdate: () => view.requestMeasure(measureNumbers) })),
+];
+
 const terms = {
   Completions: "Подсказки",
   Find: "Найти",
@@ -55,6 +95,7 @@ export function Editor({
   notes = [],
   source,
   numbers,
+  size,
   handle,
   cache,
   change,
@@ -81,8 +122,8 @@ export function Editor({
           wikiLinks(() => actions.current.notes),
           ...extensions,
           plotExtension((expressions, origin) => actions.current.openPlots(expressions, origin)),
-          mode.of(sourceMode.of(source)),
-          gutter.of(numbers ? lineNumbers() : []),
+          mode.of(editorLayout(source, size)),
+          gutter.of(numbers ? numbered : []),
           EditorView.updateListener.of((update) => {
             if (update.docChanged) actions.current.change(note.id, update.state.doc.toString());
           }),
@@ -123,11 +164,12 @@ export function Editor({
   }, [note.id]);
   useLayoutEffect(() => {
     const view = handle.current;
-    if (view)
-      view.dispatch({
-        effects: [mode.reconfigure(sourceMode.of(source)), gutter.reconfigure(numbers ? lineNumbers() : [])],
-      });
-  }, [note.id, source, numbers]);
+    if (!view) return;
+    view.dispatch({
+      effects: [mode.reconfigure(editorLayout(source, size)), gutter.reconfigure(numbers ? numbered : [])],
+    });
+    if (numbers) view.requestMeasure(measureNumbers);
+  }, [note.id, source, numbers, size]);
   const tasks = note.text.match(/^[ \t]*[-+*] \[[ xX]\] /gm) ?? [];
   const stage = tasks.length ? (tasks.every((t) => /\[[xX]\]/.test(t)) ? "Готово" : "В работе") : "Заметка";
   const updated = new Date(note.updated);

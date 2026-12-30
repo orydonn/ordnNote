@@ -47,6 +47,43 @@ const saved = async () => {
   await key("Meta+s");
   await page.locator(".saved").filter({ hasText: "Сохранено" }).waitFor();
 };
+async function checkLineNumbers(mode) {
+  const rows = await page.locator(`.editor-host.${mode}`).evaluate(async (editor) => {
+    await document.fonts.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const glyphs = (element) => {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const rects = [];
+      for (let node; (node = walker.nextNode()); ) {
+        if (!node.data.trim() || node.parentElement.closest(".md-punct, .md-listmark")) continue;
+        range.selectNodeContents(node);
+        rects.push(...range.getClientRects());
+      }
+      return rects.filter((r) => r.width && r.height);
+    };
+    const center = (rect) => rect.top + rect.height / 2;
+    const lines = editor.querySelectorAll(".cm-content .cm-line");
+    const numbers = [...editor.querySelectorAll(".cm-lineNumbers .cm-gutterElement")].filter(
+      (el) => getComputedStyle(el).visibility === "visible" && el.textContent.trim(),
+    );
+    return numbers.map((number, i) => {
+      const text = glyphs(lines[i]);
+      return {
+        line: Number(number.textContent),
+        offset: center(glyphs(number)[0]) - center(text[0] ?? lines[i].getBoundingClientRect()),
+        wrapped: text.length > 1 && text.at(-1).top > text[0].bottom,
+      };
+    });
+  });
+  assert.deepEqual(
+    rows.map((row) => row.line),
+    [1, 2, 3, 4, 5, 6, 7],
+  );
+  assert.ok(rows[3].wrapped, `${mode}: expected task on line 4 to wrap`);
+  for (const { line, offset } of rows)
+    assert.ok(Math.abs(offset) <= 1.5, `${mode}: line ${line} number offset ${offset}px`);
+}
 const folder = path.join(temp, "Notes", "Студия");
 const read = async (n) => readFile(path.join(folder, n + ".md"), "utf8");
 try {
@@ -178,8 +215,32 @@ try {
     await readFile(path.join(temp, "Notes", "Новая папка", "Черновик.md"), "utf8"),
     "# Черновик\n[[Свет и цвет]]",
   );
+  await page.getByRole("button", { name: "Вид текста" }).click();
+  await page.getByRole("switch", { name: "Номера строк" }).click();
+  await key("Escape");
+  await key("Meta+n");
+  await page.locator(".cm-placeholder").waitFor();
+  await type(
+    [
+      "# Проверка нумерации",
+      "Обычная строка",
+      "- [ ] Первый пункт",
+      "- [ ] " + "Длинная задача с переносом текста. ".repeat(6).trim(),
+      "- [x] Последний пункт",
+      "",
+      "# Ещё один заголовок",
+    ].join("\n"),
+  );
+  await page.locator(".live .md-check").nth(2).waitFor();
+  await checkLineNumbers("live");
+  await page.getByRole("button", { name: "Вид текста" }).click();
+  await page.getByRole("button", { name: "Уменьшить", exact: true }).click();
+  await key("Escape");
+  await checkLineNumbers("live");
+  await key("Meta+e");
+  await checkLineNumbers("source");
   assert.deepEqual(errors, []);
-  console.log("Live Markdown, source, checkboxes, links, search, tabs, flush on close and relaunch passed.");
+  console.log("Live Markdown, source, line numbers, checkboxes, links, search, tabs and relaunch passed.");
 } catch (err) {
   console.error(errors);
   if (page && !page.isClosed()) {
