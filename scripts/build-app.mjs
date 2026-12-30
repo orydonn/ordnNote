@@ -30,9 +30,17 @@ const bundle = await build({
 const script = bundle.outputFiles[0].text.replaceAll("</script", "<\\/script");
 
 const styles = await Promise.all(
-  ["shell", "editor", "math/math", "graph/graph", "tasks/tasks", "canvas/canvas", "plots/plots", "tools"].map(
-    (file) => readFile("src/app/" + file + ".css", "utf8"),
-  ),
+  [
+    "shell",
+    "editor",
+    "math/math",
+    "graph/graph",
+    "tasks/tasks",
+    "canvas/canvas",
+    "plots/plots",
+    "tools",
+    "agents",
+  ].map((file) => readFile("src/app/" + file + ".css", "utf8")),
 );
 const packages = new Set(
   Object.keys({ ...bundle.metafile.inputs, ...drawing.metafile.inputs })

@@ -1,7 +1,8 @@
-const { app, BrowserWindow, session, ipcMain, shell, dialog, Menu } = require("electron");
+const { app, BrowserWindow, session, ipcMain, shell, dialog, Menu, clipboard } = require("electron");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { createVault } = require("./vault.cjs");
+const { registerAgentBridge } = require("./agent-bridge.cjs");
 const previous = {
   "--classic": "ordnNote.html",
   "--modern": "ordnNote-v2.html",
@@ -28,6 +29,12 @@ function registerStorage() {
     e.sender === mainWindow?.webContents &&
     e.senderFrame === e.sender.mainFrame &&
     e.senderFrame.url === pathToFileURL(file).href;
+  registerAgentBridge({ app, ipcMain, trusted });
+  ipcMain.handle("agent:copy-id", (event, id) => {
+    if (!trusted(event) || typeof id !== "string" || !/^[a-z0-9-]{1,60}$/.test(id)) return false;
+    clipboard.writeText(id);
+    return true;
+  });
   const sync = (channel, action) =>
     ipcMain.on(channel, (e, data) => {
       try {

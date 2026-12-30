@@ -129,7 +129,10 @@ export function Editor({
           mode.of(editorLayout(source, size)),
           gutter.of(numbers ? numbered : []),
           EditorView.updateListener.of((update) => {
-            if (update.docChanged) actions.current.change(note.id, update.state.doc.toString());
+            // Agent transactions are already durable. Echoing one as typing
+            // would invalidate its revision and create an extra autosave.
+            if (update.docChanged && !update.transactions.some((tr) => tr.isUserEvent("input.agent")))
+              actions.current.change(note.id, update.state.doc.toString());
           }),
           EditorView.domEventHandlers({
             mousedown(e, view) {

@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { TypedDocument, ToolHeader, ToolBody, MathMenu } from "./Tools";
 import { Editor } from "./Editor";
+import { AgentPanel } from "./AgentPanel";
 import { useWorkspace } from "./workspace";
 import { initialWorkspace, title, withoutTaskStatus } from "./model";
 import * as commands from "./commands";
@@ -710,8 +711,8 @@ function Overlay() {
   }, [dialog.type]);
   function navigate(e) {
     const arrows = e.key === "ArrowDown" || e.key === "ArrowUp";
-    if (e.key !== "Tab" && !(arrows && !e.target.matches("input") && dialog.type !== "find")) return;
-    const items = [...layer.current.querySelectorAll("button:enabled,input:enabled")];
+    if (e.key !== "Tab" && !(arrows && !e.target.matches("input,select") && dialog.type !== "find")) return;
+    const items = [...layer.current.querySelectorAll("button:enabled,input:enabled,select:enabled")];
     if (!items.length) return;
     e.preventDefault();
     const index = items.indexOf(document.activeElement);
@@ -733,6 +734,7 @@ function Overlay() {
       context: ContextPanel,
       new: ContextPanel,
       library: ContextPanel,
+      agents: AgentPanel,
       find: Finder,
       archive: LibraryList,
       remove: RemoveDialog,
@@ -743,7 +745,9 @@ function Overlay() {
       ref={layer}
       tabIndex={-1}
       onKeyDown={navigate}
-      className={"overlay " + (menu ? "compact" : dialog.type === "remove" ? "confirm" : "")}
+      className={
+        "overlay " + (menu ? "compact" : ["remove", "agents"].includes(dialog.type) ? "confirm" : "")
+      }
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) hide();
       }}

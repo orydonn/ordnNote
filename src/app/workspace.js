@@ -10,6 +10,7 @@ import { syntaxTree } from "@codemirror/language";
 import { isolateHistory } from "@codemirror/commands";
 import { patchSince, changedSpan } from "./changes";
 import { plotMarkdown } from "./plotBlock";
+import { useAgents } from "./useAgents";
 
 const keyCommands = {
   KeyK: "find",
@@ -56,6 +57,20 @@ export function useWorkspace(initial, startTool = null) {
   const byId = useMemo(() => new Map(data.notes.map((n) => [n.id, n])), [data.notes]);
   const lookup = (id) => byId.get(id);
   const note = lookup(prefs.activeId);
+  const agents = useAgents({
+    latest,
+    acknowledged,
+    editor,
+    pending,
+    frame,
+    removing,
+    tool,
+    dialog,
+    setData,
+    setSaving,
+    setError,
+    remember,
+  });
   function update({ notes = latest.current.notes, prefs }, typing = false) {
     latest.current = { notes, prefs: prefs ? { ...latest.current.prefs, ...prefs } : latest.current.prefs };
     // Keep the save snapshot current even between frames. CodeMirror updates
@@ -128,7 +143,11 @@ export function useWorkspace(initial, startTool = null) {
   }
   function change(id, text, typing = true) {
     update(
-      { notes: latest.current.notes.map((n) => (n.id === id ? { ...n, text, updated: Date.now() } : n)) },
+      {
+        notes: latest.current.notes.map((n) =>
+          n.id === id ? { ...n, text, updated: Math.max(n.updated ?? 0, Date.now()) } : n,
+        ),
+      },
       typing,
     );
   }
@@ -305,6 +324,7 @@ export function useWorkspace(initial, startTool = null) {
         if (!result?.ok) throw new Error(result?.error || "Не удалось удалить файлы.");
       }
       for (const id of ids) viewports.current.delete(id);
+      agents.forgetAgentNotes(ids);
       if (ids.includes(plotOrigin?.id)) setPlotOrigin(null);
       if (!next.data.prefs.activeId) setTool(null);
       acknowledged.current = latest.current = next.data;
@@ -468,6 +488,7 @@ export function useWorkspace(initial, startTool = null) {
     };
   }, []);
   return {
+    agents,
     tool,
     showTool,
     editNote,

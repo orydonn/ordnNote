@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
+import { buildAgent } from "./build-agent.mjs";
 import { releaseDir as dist, bundle as target } from "./bundle-path.mjs";
 
 if (process.platform !== "darwin" || process.arch !== "arm64") {
@@ -22,14 +23,23 @@ const root = join(import.meta.dirname, "..");
 const { name, productName, version, main } = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 const bundleID = "local.ordnnote.app";
 const electron = join(root, "node_modules/electron/dist");
-const files = [main, "preload.cjs", "vault.cjs", ".out/app/index.html", ".out/app/drawing.js"];
+const files = [
+  main,
+  "preload.cjs",
+  "vault.cjs",
+  "agent-bridge.cjs",
+  "agent-socket.cjs",
+  ".out/app/index.html",
+  ".out/app/drawing.js",
+];
 const run = (tool, args, input) =>
   execFileSync("/usr/bin/" + tool, args, { input, encoding: "utf8", stdio: "pipe" });
 const getInfo = (app) =>
   JSON.parse(run("plutil", ["-convert", "json", "-o", "-", join(app, "Contents/Info.plist")]));
 
 for (const file of files) {
-  if (!existsSync(join(root, file))) throw new Error("Нет файла " + file + ". Сначала выполните npm run build.");
+  if (!existsSync(join(root, file)))
+    throw new Error("Нет файла " + file + ". Сначала выполните npm run build.");
 }
 if (existsSync(target) && getInfo(target).CFBundleIdentifier !== bundleID) {
   throw new Error("В dist уже есть другое приложение " + productName + ".app.");
@@ -56,7 +66,8 @@ function renameBundle(app, old, title, id, fields = {}) {
 async function writeIcon(staging, resources) {
   const iconset = join(staging, productName + ".iconset");
   mkdirSync(iconset);
-  const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  const svg =
+    Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
     <defs>
       <path id="tile" d="M512 100H384C280 100 228 100 173 151C100 216 100 280 100 384V640C100 744 100 808 173 873C228 924 280 924 384 924H640C744 924 796 924 851 873C924 808 924 744 924 640V384C924 280 924 216 851 151C796 100 744 100 640 100Z"/>
       <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%"><feGaussianBlur stdDeviation="18"/></filter>
@@ -72,7 +83,10 @@ async function writeIcon(staging, resources) {
   for (const size of [16, 32, 128, 256, 512]) {
     for (const scale of [1, 2]) {
       const file = `icon_${size}x${size}${scale === 2 ? "@2x" : ""}.png`;
-      await sharp(png).resize(size * scale).png().toFile(join(iconset, file));
+      await sharp(png)
+        .resize(size * scale)
+        .png()
+        .toFile(join(iconset, file));
     }
   }
   run("iconutil", ["-c", "icns", iconset, "-o", join(resources, productName + ".icns")]);
@@ -90,6 +104,7 @@ try {
   const resources = join(app, "Contents/Resources");
   const frameworks = join(app, "Contents/Frameworks");
   const runtime = join(resources, "app");
+  await buildAgent(join(resources, "ordn.mjs"));
   rmSync(join(resources, "default_app.asar"));
   rmSync(join(resources, "electron.icns"));
   mkdirSync(join(runtime, ".out/app"), { recursive: true });

@@ -1,0 +1,111 @@
+.popover.agent-panel {
+  width: min(458px, 100%);
+  padding: 18px 22px 21px;
+  overflow-y: auto;
+  font-size: 13.5px;
+}
+.agent-panel header {
+  gap: 10px;
+  margin-bottom: 15px;
+}
+.agent-panel header > svg {
+  color: var(--accent);
+}
+.agent-panel h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 625;
+  letter-spacing: -0.03em;
+}
+.agent-state {
+  color: var(--dim);
+  font-size: 12px;
+  gap: 7px;
+}
+.agent-state[data-online="true"] {
+  color: var(--mint);
+}
+.agent-state:before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.agent-mode {
+  gap: 3px;
+  background: var(--rail);
+  padding: 3px;
+  border-radius: 9px;
+}
+.workbench .agent-mode button {
+  flex: 1 1 auto;
+  height: 32px;
+  font-size: 13px;
+  color: var(--sub);
+  border-radius: 6px;
+  text-align: center;
+}
+.workbench .agent-mode button[aria-pressed="true"] {
+  background: var(--sel);
+  color: var(--text);
+}
+.agent-project {
+  gap: 8px;
+  margin: 18px 0 12px;
+}
+.agent-project svg {
+  color: var(--dim);
+}
+.agent-project select {
+  max-width: 67%;
+  padding: 6px 9px;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid #91bce72e;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.agent-panel p {
+  margin: 9px 0 0;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.agent-panel .agent-local,
+.agent-log {
+  font-size: 12.5px;
+  color: var(--dim);
+}
+.agent-local code {
+  color: var(--accent);
+}
+.agent-panel [role="alert"] {
+  color: var(--peach);
+}
+.agent-log {
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.agent-log h3 {
+  font-size: 13px;
+  font-weight: 570;
+  color: var(--text);
+  margin: 0 0 8px;
+}
+.agent-event {
+  height: 33px;
+  gap: 10px;
+}
+.agent-event time {
+  font-variant-numeric: tabular-nums;
+}
+.workbench .agent-event .clip {
+  flex: 1;
+  color: var(--accent);
+  font-size: 13.5px;
+}
+.agent-event .tool {
+  flex-shrink: 0;
+}

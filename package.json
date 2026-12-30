@@ -2,14 +2,14 @@
   "name": "ordnnote",
   "productName": "ordnNote",
   "private": true,
-  "version": "0.7.0",
+  "version": "0.8.0",
   "type": "module",
   "main": "electron.cjs",
   "scripts": {
     "art": "node scripts/art.mjs",
     "build": "node scripts/build-app.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --test scripts/*.test.mjs scripts/*.test.cjs && node scripts/check-app.mjs && node scripts/check-library.mjs && node scripts/check-tools.mjs && node scripts/check-documents.mjs && node scripts/check-removal.mjs && node scripts/check-project-tasks.mjs",
+    "test": "npm run build && node --test scripts/*.test.mjs scripts/*.test.cjs && node scripts/check-app.mjs && node scripts/check-library.mjs && node scripts/check-tools.mjs && node scripts/check-documents.mjs && node scripts/check-removal.mjs && node scripts/check-project-tasks.mjs && node scripts/check-agents.mjs",
     "classic": "node scripts/build.mjs --classic && electron . --classic",
     "test:classic": "node scripts/build.mjs --classic && node scripts/check.mjs",
     "modern": "node scripts/build.mjs --modern && electron . --modern",
@@ -19,8 +19,10 @@
     "pack:mac": "npm run build && node scripts/package-mac.mjs",
     "desktop": "node scripts/build.mjs --desktop && electron . --desktop",
     "test:desktop": "node scripts/build.mjs --desktop && node scripts/check-desktop.mjs",
-    "test:bundle": "node scripts/check-app.mjs --bundle && node scripts/check-library.mjs --bundle && node scripts/check-tools.mjs --bundle && node scripts/check-documents.mjs --bundle && node scripts/check-removal.mjs --bundle && node scripts/check-project-tasks.mjs --bundle",
-    "test:performance": "npm run build && node scripts/check-speed.mjs"
+    "test:bundle": "node scripts/check-app.mjs --bundle && node scripts/check-library.mjs --bundle && node scripts/check-tools.mjs --bundle && node scripts/check-documents.mjs --bundle && node scripts/check-removal.mjs --bundle && node scripts/check-project-tasks.mjs --bundle && node scripts/check-agents.mjs --bundle",
+    "test:performance": "npm run build && node scripts/check-speed.mjs",
+    "mcp": "node scripts/ordn.mjs mcp",
+    "ordn": "node scripts/ordn.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",
@@ -34,11 +36,13 @@
     "@fontsource-variable/caveat": "^6.0.1",
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/lora": "^6.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "d3-force": "^3.0.0",
     "katex": "^0.19.5",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "electron": "^45.8.2",

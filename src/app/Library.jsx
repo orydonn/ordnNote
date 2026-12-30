@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowRight,
+  Bot,
   BookOpen,
   Check,
   Copy,
@@ -21,6 +22,7 @@ import {
 import { nameKey, title, validGroup } from "./model";
 import { documentKinds, projectTasksLabel } from "./documents";
 import { Brand, Button, useDesk, DocumentIcon } from "./ui";
+import { CopyNoteId } from "./AgentPanel";
 
 export function Welcome() {
   const { create, open, prefs, examples, createDocument } = useDesk();
@@ -86,6 +88,7 @@ export function NoteActions({ item, context = false }) {
         <Copy size={16} />
         Дублировать
       </button>
+      {window.ordn?.copyNoteId && <CopyNoteId id={id} />}
       <button className="row option" onClick={() => archive(id)}>
         <Archive size={16} />В архив
       </button>
@@ -178,6 +181,14 @@ export function ContextPanel() {
             <span className="space" />
             <kbd>⌘5</kbd>
           </button>
+          {window.ordn?.agentSettings && (
+            <>
+              <hr />
+              <button className="row option" onClick={() => open({ type: "agents" })}>
+                <Bot size={16} /> Агенты
+              </button>
+            </>
+          )}
         </>
       ) : create ? (
         <CreateOptions group={group} />
