@@ -2,6 +2,15 @@ import { build } from "esbuild";
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 const editions = {
+  refinements: {
+    title: "Детали оформления",
+    entry: "src/refinements/main.jsx",
+    styles: ["app/shell", "app/editor", "app/tools", "refinements/style"],
+    fonts: ["Inter"],
+    images: [],
+    file: "ordnNote-v5.html",
+    inline: "refinements.html",
+  },
   classic: {
     title: "десять вариантов",
     entry: "src/main.jsx",
@@ -67,9 +76,8 @@ const result = await build({
   target: "chrome120",
 });
 const js = result.outputFiles[0].text.replaceAll("</script", "<\\/script");
-const css = (
-  await Promise.all(["gallery", ...edition.styles].map((key) => readFile("src/" + key + ".css", "utf8")))
-).join("\n");
+const styles = mode === "refinements" ? edition.styles : ["gallery", ...edition.styles];
+const css = (await Promise.all(styles.map((key) => readFile("src/" + key + ".css", "utf8")))).join("\n");
 const asset = async (file, type) => "data:" + type + ";base64," + (await readFile(file)).toString("base64");
 const logo = await asset("assets/icon.svg", "image/svg+xml");
 let fonts = "";
@@ -79,7 +87,7 @@ for (const dep of ["lucide-react", "react", "react-dom", "scheduler"]) {
 }
 for (const name of edition.fonts) {
   const dir = "node_modules/@fontsource-variable/" + name.toLowerCase();
-  const weights = mode === "desktop" && name === "Inter" ? "100 900" : "400 700";
+  const weights = ["desktop", "refinements"].includes(mode) && name === "Inter" ? "100 900" : "400 700";
   for (const [subset, range] of [
     ["cyrillic", "U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116"],
     ["latin", "U+0000-00FF,U+2000-206F,U+20AC,U+2122"],
