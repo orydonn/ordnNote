@@ -40,6 +40,24 @@ export function readTasks(note) {
   return tasks;
 }
 
+// The workspace supplies unarchived notes. Keep their sidebar order and the
+// original marker positions, including repeated labels and nested tasks.
+export function projectTasks(notes, overview) {
+  const open = { count: 0, groups: [] };
+  const completed = { count: 0, groups: [] };
+  for (const source of notes) {
+    if (source.group !== overview.group || source.id === overview.id || source.kind === "canvas") continue;
+    for (const task of readTasks(source)) {
+      const section = task.status === "done" ? completed : open;
+      if (section.groups.at(-1)?.source !== source)
+        section.groups.push({ source, name: task.source, tasks: [] });
+      section.groups.at(-1).tasks.push(task);
+      section.count++;
+    }
+  }
+  return { open, completed };
+}
+
 function checked(status, original = "x") {
   return status === "done" ? (original === "X" ? "X" : "x") : " ";
 }

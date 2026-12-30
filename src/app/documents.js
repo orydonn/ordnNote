@@ -1,8 +1,27 @@
 import { nameKey, normalizeWorkspace, title } from "./model.js";
 import { readCanvas } from "./canvas/board.js";
+import { projectTasksBlock } from "./syntax.js";
 
 export const documentKinds = { markdown: "Заметка", canvas: "Холст", kanban: "Канбан" };
+export const projectTasksLabel = "Задачи проекта";
 export const dragType = "application/x-ordnnote-id";
+
+function uniqueTitle(notes, base) {
+  const names = new Set(notes.map((n) => nameKey(title(n))));
+  let name = base;
+  for (let i = 2; names.has(nameKey(name)); i++) name = base + " " + i;
+  return name;
+}
+
+// A task overview is an editable Markdown template, not a new disk format.
+export function projectTasksText(notes, group) {
+  const name = uniqueTitle(
+    notes.filter((n) => n.group === group),
+    projectTasksLabel,
+  );
+  return "# " + name + "\n\n" + projectTasksBlock + "\n\n";
+}
+
 export function scene(elements = []) {
   return JSON.stringify({
     type: "excalidraw",
@@ -16,9 +35,7 @@ export function scene(elements = []) {
 
 export function documentFields(kind, notes, base = documentKinds[kind]) {
   if (kind === "markdown") return { text: "" };
-  const names = new Set(notes.map((n) => nameKey(title(n))));
-  let name = base;
-  for (let i = 2; names.has(nameKey(name)); i++) name = base + " " + i;
+  const name = uniqueTitle(notes, base);
   return { kind, text: "# " + name + "\n\n", ...(kind === "canvas" && { drawing: scene() }) };
 }
 

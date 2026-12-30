@@ -1,8 +1,17 @@
 import React, { createContext, useContext } from "react";
 
-import { FileText, PenTool, Columns3 } from "lucide-react";
-import { documentKinds } from "./documents";
-export function DocumentIcon({ kind = "markdown", size = 15 }) {
+import { FileText, PenTool, Columns3, ListChecks } from "lucide-react";
+import { documentKinds, projectTasksLabel } from "./documents";
+import { indexNote } from "./noteIndex";
+export function DocumentIcon({ note, kind = note?.kind ?? "markdown", size = 15 }) {
+  if (
+    kind === "project-tasks" ||
+    (kind === "markdown" && note?.text.includes("```project-tasks") && indexNote(note).projectTasks)
+  ) {
+    return (
+      <ListChecks size={size} className="doc-icon project-tasks" role="img" aria-label={projectTasksLabel} />
+    );
+  }
   const Icon = { markdown: FileText, canvas: PenTool, kanban: Columns3 }[kind];
   return <Icon size={size} className={"doc-icon " + kind} role="img" aria-label={documentKinds[kind]} />;
 }

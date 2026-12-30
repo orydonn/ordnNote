@@ -2,7 +2,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { exampleWorkspace, nameKey, title, titleEdit, withTitle } from "./model";
 import { createLinkResolver, wikiBase } from "./internalLinks";
 
-import { documentFields } from "./documents";
+import { documentFields, projectTasksText } from "./documents";
+import { rewriteTask } from "./tasks/markdown";
 import { planRemoval } from "./removal";
 import { prepareIndex } from "./noteIndex";
 import { syntaxTree } from "@codemirror/language";
@@ -39,7 +40,7 @@ export function useWorkspace(initial, startTool = null) {
   const frame = useRef(0);
   const viewports = useRef(new Map());
   const editor = useRef(),
-    focusNew = useRef(null);
+    pendingFocus = useRef(null);
   const { prefs } = data;
   // Archive membership lives in the index. Keep every Markdown file in the save snapshot.
   const archived = useMemo(() => new Set(prefs.archived), [prefs.archived]);
@@ -125,10 +126,10 @@ export function useWorkspace(initial, startTool = null) {
       prefs: { ...sample.prefs, numbers: prefs.numbers, size: prefs.size, source: prefs.source },
     });
   }
-  function change(id, text) {
+  function change(id, text, typing = true) {
     update(
       { notes: latest.current.notes.map((n) => (n.id === id ? { ...n, text, updated: Date.now() } : n)) },
-      true,
+      typing,
     );
   }
   function star(id) {
@@ -139,6 +140,7 @@ export function useWorkspace(initial, startTool = null) {
     const next = options.notes ?? latest.current.notes;
     const target = next.find((n) => n.id === id);
     if (!target || (archived.has(id) && !options.restore)) return;
+    pendingFocus.current = !target.kind && options.anchor != null ? { id, anchor: options.anchor } : null;
     showTool(null);
     if (options.pos !== undefined) remember({ ...history, pos: options.pos });
     else if (id !== prefs.activeId)
@@ -187,8 +189,7 @@ export function useWorkspace(initial, startTool = null) {
       });
       if (!current.activeId) remember(startHistory(id));
     } else {
-      focusNew.current = fields.kind ? null : id;
-      go(id, { notes: all });
+      go(id, { notes: all, anchor: text.length });
     }
     return id;
   }
@@ -196,8 +197,21 @@ export function useWorkspace(initial, startTool = null) {
     insert(name ? "# " + name + "\n\n" : "", group);
   }
   function createDocument(kind, group = note?.group ?? prefs.groups[0] ?? "Заметки") {
+    if (kind === "project-tasks") {
+      const id = insert(projectTasksText(latest.current.notes, group), group);
+      pendingFocus.current = null;
+      if (prefs.source) prefsChange({ source: false });
+      return id;
+    }
     const { text, ...fields } = documentFields(kind, latest.current.notes);
     return insert(text, group, false, fields);
+  }
+  function toggleProjectTask(task) {
+    // The marker offsets only apply to the exact version displayed in the overview.
+    const current = latest.current;
+    if (!current.notes.includes(task.note) || current.prefs.archived.includes(task.note.id)) return;
+    const status = task.status === "done" ? "todo" : "done";
+    change(task.note.id, rewriteTask(task, { status }), false);
   }
   function changeDrawing(id, drawing) {
     update(
@@ -407,6 +421,7 @@ export function useWorkspace(initial, startTool = null) {
       choose: () => open({ type: "new" }),
       canvas: () => createDocument("canvas"),
       kanban: () => createDocument("kanban"),
+      "project-tasks": () => createDocument("project-tasks"),
       folder: () => open({ type: "folder" }),
       save,
       source: toggleSource,
@@ -469,6 +484,7 @@ export function useWorkspace(initial, startTool = null) {
     go,
     create,
     createDocument,
+    toggleProjectTask,
     changeDrawing,
     viewports: viewports.current,
     star,
@@ -476,7 +492,7 @@ export function useWorkspace(initial, startTool = null) {
     visit,
     change,
     editor,
-    focusNew,
+    pendingFocus,
     command,
     dialog,
     open,

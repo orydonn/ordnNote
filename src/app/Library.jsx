@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { nameKey, title, validGroup } from "./model";
-import { documentKinds } from "./documents";
+import { documentKinds, projectTasksLabel } from "./documents";
 import { Brand, Button, useDesk, DocumentIcon } from "./ui";
 
 export function Welcome() {
@@ -99,14 +99,34 @@ export function NoteActions({ item, context = false }) {
 
 function CreateOptions({ group }) {
   const { createDocument } = useDesk();
-  return Object.entries(documentKinds).map(([kind, label]) => (
-    <button key={kind} className="row option" data-create={kind} onClick={() => createDocument(kind, group)}>
-      <DocumentIcon kind={kind} size={16} />
-      {label}
-      <span className="space" />
-      {kind === "markdown" ? <kbd>⌘N</kbd> : kind === "canvas" ? <kbd>⌘3</kbd> : null}
-    </button>
-  ));
+  return (
+    <>
+      {Object.entries(documentKinds).map(([kind, label]) => (
+        <button
+          key={kind}
+          className="row option"
+          data-create={kind}
+          onClick={() => createDocument(kind, group)}
+        >
+          <DocumentIcon kind={kind} size={16} />
+          {label}
+          <span className="space" />
+          {kind === "markdown" ? <kbd>⌘N</kbd> : kind === "canvas" ? <kbd>⌘3</kbd> : null}
+        </button>
+      ))}
+      <hr />
+      <button
+        className="row option"
+        data-create="project-tasks"
+        aria-label={projectTasksLabel}
+        title="Собрать задачи из заметок и канбанов проекта"
+        onClick={() => createDocument("project-tasks", group)}
+      >
+        <DocumentIcon kind="project-tasks" size={16} />
+        {projectTasksLabel}
+      </button>
+    </>
+  );
 }
 export function ContextPanel() {
   const { dialog, open, lookup, showTool, askRemoval } = useDesk();
@@ -203,7 +223,7 @@ export function LibraryList() {
                   aria-label={"Восстановить «" + title(n) + "»"}
                   onClick={() => go(n.id, { restore: true })}
                 >
-                  <DocumentIcon kind={n.kind} size={16} />
+                  <DocumentIcon note={n} size={16} />
                   <span className="clip">{title(n)}</span>
                   <span className="space" />
                   <small className="clip">{n.group}</small>
@@ -276,7 +296,7 @@ export function RemoveDialog() {
         {prompt}
       </h2>
       <div className="row remove-target" id="remove-target">
-        {file ? <DocumentIcon kind={file.kind} size={18} /> : <Folder size={18} />}
+        {file ? <DocumentIcon note={file} size={18} /> : <Folder size={18} />}
         <div>
           <strong>{name}</strong>
           <small>{caption}</small>

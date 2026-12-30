@@ -105,6 +105,10 @@ function installMenu(win) {
           item("Новая заметка", "Cmd+N", "new"),
           item("Новый холст", "Cmd+3", "canvas"),
           { label: "Новый канбан", click: () => win.webContents.send("notes:command", "kanban") },
+          {
+            label: "Новая заметка с задачами проекта",
+            click: () => win.webContents.send("notes:command", "project-tasks"),
+          },
           item("Новая папка с заметкой…", "Shift+Cmd+N", "folder"),
           { type: "separator" },
           item("Сохранить", "Cmd+S", "save"),

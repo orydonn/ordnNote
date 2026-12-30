@@ -2,14 +2,14 @@
   "name": "ordnnote",
   "productName": "ordnNote",
   "private": true,
-  "version": "0.5.2",
+  "version": "0.6.0",
   "type": "module",
   "main": "electron.cjs",
   "scripts": {
     "art": "node scripts/art.mjs",
     "build": "node scripts/build-app.mjs",
     "start": "npm run build && electron .",
-    "test": "npm run build && node --test scripts/*.test.mjs scripts/*.test.cjs && node scripts/check-app.mjs && node scripts/check-library.mjs && node scripts/check-tools.mjs && node scripts/check-documents.mjs && node scripts/check-removal.mjs",
+    "test": "npm run build && node --test scripts/*.test.mjs scripts/*.test.cjs && node scripts/check-app.mjs && node scripts/check-library.mjs && node scripts/check-tools.mjs && node scripts/check-documents.mjs && node scripts/check-removal.mjs && node scripts/check-project-tasks.mjs",
     "classic": "node scripts/build.mjs --classic && electron . --classic",
     "test:classic": "node scripts/build.mjs --classic && node scripts/check.mjs",
     "modern": "node scripts/build.mjs --modern && electron . --modern",
@@ -19,7 +19,7 @@
     "pack:mac": "npm run build && node scripts/package-mac.mjs",
     "desktop": "node scripts/build.mjs --desktop && electron . --desktop",
     "test:desktop": "node scripts/build.mjs --desktop && node scripts/check-desktop.mjs",
-    "test:bundle": "node scripts/check-app.mjs --bundle && node scripts/check-library.mjs --bundle && node scripts/check-tools.mjs --bundle && node scripts/check-documents.mjs --bundle && node scripts/check-removal.mjs --bundle",
+    "test:bundle": "node scripts/check-app.mjs --bundle && node scripts/check-library.mjs --bundle && node scripts/check-tools.mjs --bundle && node scripts/check-documents.mjs --bundle && node scripts/check-removal.mjs --bundle && node scripts/check-project-tasks.mjs --bundle",
     "test:performance": "npm run build && node scripts/check-speed.mjs"
   },
   "dependencies": {

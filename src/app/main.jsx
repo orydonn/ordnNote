@@ -113,7 +113,7 @@ function NoteRow({ item, pinned, virtual }) {
         onClick={() => go(item.id)}
         title={title(item)}
       >
-        <DocumentIcon kind={item.kind} />
+        <DocumentIcon note={item} />
         <span className="clip">{title(item)}</span>
         <time>{time}</time>
       </button>
@@ -337,7 +337,7 @@ function Tab({ id }) {
       className={"tab row" + (selected ? " selected" : "")}
     >
       <button role="tab" className="row" aria-selected={selected} title={caption} onClick={() => go(id)}>
-        <DocumentIcon kind={item.kind} />
+        <DocumentIcon note={item} />
         <span className="clip">{caption}</span>
       </button>
       {prefs.tabs.length > 1 && (
@@ -564,7 +564,7 @@ function Finder() {
               onMouseMove={() => set(start + i)}
               onClick={() => go(p.id)}
             >
-              <DocumentIcon kind={p.kind} size={16} />
+              <DocumentIcon note={p} size={16} />
               <span className="clip">{title(p)}</span>
               <span className="space" />
               <small className="clip">{p.group}</small>
@@ -746,7 +746,7 @@ function Overlay() {
 function App({ initial }) {
   const api = useWorkspace(initial);
   const cache = useRef(new Map());
-  const { prefs, note, editor, change, visit, focusNew, dialog, error } = api;
+  const { prefs, note, editor, change, visit, pendingFocus, dialog, error } = api;
   useLayoutEffect(() => {
     for (const id of cache.current.keys()) if (!api.lookup(id)) cache.current.delete(id);
   }, [api.notes]);
@@ -773,7 +773,7 @@ function App({ initial }) {
                 size={prefs.size}
                 change={change}
                 visit={visit}
-                focusNew={focusNew}
+                pendingFocus={pendingFocus}
               />
               {!api.tool && <Footer />}
             </div>

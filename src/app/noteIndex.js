@@ -3,7 +3,7 @@ import { ensureSyntaxTree } from "@codemirror/language";
 import { EditorState } from "@codemirror/state";
 import { inlineDestination, markdownLink, wikiLink } from "./internalLinks.js";
 import { nameKey } from "./model.js";
-import { extras } from "./syntax.js";
+import { extras, isProjectTasksBlock } from "./syntax.js";
 import { mathMarkdown } from "./math/syntax.js";
 
 const { language } = markdown({ base: markdownLanguage, extensions: [extras, mathMarkdown] });
@@ -26,10 +26,16 @@ export function indexNote(note) {
   const keys = new Set(),
     links = [],
     markers = [];
-  if (text.includes("[[") || text.includes("](") || /\[[ xX]\]/.test(text)) {
+  let projectTasks = false;
+  const hasQuery = text.includes("```project-tasks");
+  if (hasQuery || text.includes("[[") || text.includes("](") || /\[[ xX]\]/.test(text)) {
     treeFor(text).iterate({
       enter(ref) {
         const { name, from, to } = ref;
+        if (hasQuery && name === "FencedCode" && ref.node.parent?.name === "Document") {
+          if (isProjectTasksBlock(text.slice(from, to))) projectTasks = true;
+          return false;
+        }
         if (name === "Image") return false;
         if (name === "WikiLink") {
           const link = wikiLink(text.slice(from + 2, to - 2));
@@ -50,7 +56,7 @@ export function indexNote(note) {
       },
     });
   }
-  const value = { text, keys, links, markers };
+  const value = { text, keys, links, markers, projectTasks };
   parsed.set(note, value);
   return value;
 }

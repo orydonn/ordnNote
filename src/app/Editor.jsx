@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useRef } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { EditorState, Compartment } from "@codemirror/state";
 import { EditorView, keymap, lineNumbers, placeholder, ViewPlugin } from "@codemirror/view";
 import { closeCompletion } from "@codemirror/autocomplete";
@@ -9,7 +10,8 @@ import { clickedLink, extras, livePreview, sourceMode } from "./live";
 import { formattingKeys } from "./commands";
 import { wikiLinks } from "./wiki";
 import { mathExtension, mathMarkdown } from "./math/math";
-import { plotExtension } from "./plotBlock";
+import { blockExtension, watchTaskHosts } from "./blocks";
+import { ProjectTasks } from "./tasks/ProjectTasks";
 
 const mode = new Compartment(),
   gutter = new Compartment();
@@ -100,11 +102,12 @@ export function Editor({
   cache,
   change,
   visit,
-  focusNew,
+  pendingFocus,
   openPlots,
 }) {
   const mount = useRef(null),
     actions = useRef(null);
+  const [taskHosts, setTaskHosts] = useState(null);
   actions.current = { change, visit, notes, openPlots };
   useLayoutEffect(() => {
     const prior = cache.current.get(note.id);
@@ -121,7 +124,7 @@ export function Editor({
         extensions: [
           wikiLinks(() => actions.current.notes),
           ...extensions,
-          plotExtension((expressions, origin) => actions.current.openPlots(expressions, origin)),
+          blockExtension((expressions, origin) => actions.current.openPlots(expressions, origin)),
           mode.of(editorLayout(source, size)),
           gutter.of(numbers ? numbered : []),
           EditorView.updateListener.of((update) => {
@@ -149,11 +152,21 @@ export function Editor({
     const view = new EditorView({ state, parent: mount.current });
     if (prior) view.scrollDOM.scrollTop = prior.scroll;
     handle.current = view;
-    if (focusNew.current === note.id) {
-      focusNew.current = null;
-      view.dispatch({ selection: { anchor: state.doc.length } });
+    const hasOverview = watchTaskHosts(view, setTaskHosts);
+    if (pendingFocus.current?.id === note.id) {
+      const anchor = note.text.slice(0, pendingFocus.current.anchor).replace(/\r\n?/g, "\n").length;
+      pendingFocus.current = null;
+      view.dispatch({ selection: { anchor }, scrollIntoView: true });
       view.focus();
-    } else if (prior) view.focus();
+    } else if (prior) {
+      view.focus();
+      // The portal has no height until React commits the task list.
+      if (hasOverview && prior.scroll) {
+        requestAnimationFrame(() => {
+          if (handle.current === view) view.scrollDOM.scrollTop = prior.scroll;
+        });
+      }
+    }
     return () => {
       closeCompletion(view);
       cache.current.set(note.id, { state: view.state, scroll: view.scrollDOM.scrollTop });
@@ -182,6 +195,8 @@ export function Editor({
       ref={mount}
       className={"editor-host " + (source ? "source" : "live") + (numbers ? " numbered" : "")}
       style={{ "--stage": JSON.stringify("●  " + stage), "--modified": JSON.stringify(when) }}
-    />
+    >
+      {taskHosts?.map((host, i) => createPortal(<ProjectTasks />, host, i))}
+    </div>
   );
 }

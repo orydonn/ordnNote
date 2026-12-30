@@ -861,6 +861,9 @@
 .doc-icon.kanban {
   color: #b19bea;
 }
+.doc-icon.project-tasks {
+  color: var(--mint);
+}
 .workbench .rename-doc {
   gap: 7px;
   min-width: 0;

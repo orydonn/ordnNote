@@ -1,3 +1,8 @@
+// Only an empty, closed fence is a query. Preserve any text inside code examples.
+export const projectTasksBlock = "```project-tasks\n```";
+export const isProjectTasksBlock = (text) =>
+  /^```project-tasks[ \t]*\r?\n(?:[ \t]*\r?\n)*```[ \t]*\r?$/.test(text);
+
 // Parse the extra inline syntax with Markdown, so examples in code and escapes stay literal.
 export const extras = {
   defineNodes: ["WikiLink", "Highlight", "NoteTag"],

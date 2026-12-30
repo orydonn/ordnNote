@@ -1,4 +1,5 @@
 import { doingSuffix } from "./tasks/markdown.js";
+import { isProjectTasksBlock } from "./syntax.js";
 import { inlineDestination, markdownLink, wikiLink } from "./internalLinks.js";
 import { Facet } from "@codemirror/state";
 import { syntaxTree } from "@codemirror/language";
@@ -162,6 +163,13 @@ function decorate(view) {
           const first = doc.lineAt(from),
             last = doc.lineAt(to);
           if (!source && /^\s*```plot\s*$/.test(first.text)) return false;
+          if (
+            !source &&
+            first.text.includes("```project-tasks") &&
+            ref.node.parent?.name === "Document" &&
+            isProjectTasksBlock(state.sliceDoc(from, to))
+          )
+            return false;
           const totalStart = Math.max(first.number, doc.lineAt(visibleStart).number);
           const totalEnd = Math.min(last.number, doc.lineAt(visibleEnd).number);
           const closed = first.number !== last.number && ref.node.lastChild?.name === "CodeMark";

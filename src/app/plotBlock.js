@@ -1,10 +1,7 @@
-import { StateField, StateEffect } from "@codemirror/state";
-import { EditorView, WidgetType, Decoration } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
+import { WidgetType } from "@codemirror/view";
 import { compile } from "./plots/engine.js";
 import { paint } from "./plots/PlotDraw.js";
 import { home, viewport } from "./plots/PlotGeometry.js";
-import { sourceMode } from "./live.js";
 
 export function plotMarkdown(expressions) {
   return ["```plot", ...expressions.map((s) => s.replace(/[\r\n]/g, " ").trim()), "```"].join("\n");
@@ -17,7 +14,7 @@ function draw(canvas, curves, width) {
   paint(canvas, viewport(home, width, 220), lines, true);
 }
 
-class Plot extends WidgetType {
+export class Plot extends WidgetType {
   constructor(from, to, lines, open) {
     super();
     this.from = from;
@@ -86,59 +83,4 @@ class Plot extends WidgetType {
   destroy() {
     this.observer?.disconnect();
   }
-}
-
-const focus = StateEffect.define();
-export function plotExtension(open) {
-  function blocksIn(state) {
-    const items = [];
-    const doc = state.doc;
-    syntaxTree(state).iterate({
-      enter(ref) {
-        if (ref.name === "Document") return;
-        if (ref.name !== "FencedCode") return false;
-        const { from, to } = ref;
-        if (
-          !/^\s*```plot\s*$/.test(doc.lineAt(from).text) ||
-          ref.node.lastChild?.name !== "CodeMark" ||
-          to - from > 13000
-        )
-          return false;
-        const lines = state
-          .sliceDoc(from, to)
-          .split("\n")
-          .slice(1, -1)
-          .map((s) => s.trim())
-          .filter(Boolean);
-        if (lines.length && lines.length <= 12) items.push({ from, to, lines });
-        return false;
-      },
-    });
-    return items;
-  }
-  function build(state, focused, items = blocksIn(state)) {
-    const decorations = [];
-    if (!state.facet(sourceMode))
-      for (const { from, to, lines } of items) {
-        if (focused && state.selection.ranges.some((s) => s.to >= from && s.from <= to)) continue;
-        decorations.push(
-          Decoration.replace({ block: true, widget: new Plot(from, to, lines, open) }).range(from, to),
-        );
-      }
-    return { tree: syntaxTree(state), items, focused, decorations: Decoration.set(decorations) };
-  }
-  return [
-    EditorView.focusChangeEffect.of((_, hasFocus) => focus.of(hasFocus)),
-    StateField.define({
-      create: (state) => build(state, false),
-      update(prev, tr) {
-        const focused = tr.effects.find((e) => e.is(focus))?.value ?? prev.focused;
-        if (tr.docChanged || syntaxTree(tr.state) !== prev.tree) return build(tr.state, focused);
-        if (focused === prev.focused && !tr.reconfigured && (!tr.selection || !prev.items.length))
-          return prev;
-        return build(tr.state, focused, prev.items);
-      },
-      provide: (field) => EditorView.decorations.from(field, (v) => v.decorations),
-    }),
-  ];
 }
